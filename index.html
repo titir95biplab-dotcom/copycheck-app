@@ -165,7 +165,7 @@ function normalizeOrders(s){(s.orders||[]).forEach(o=>{o.copies=o.copies||[];
     if(isDemo(o.userEmail)){if(!c.url)c.url='demo-checked-copy.pdf';
       if(o.status==='Checking'&&c.status==='Checked'&&i>=12){/* keep */}
       if(c.status==='Checked'&&!c.checkedLink)c.checkedLink='demo-checked-copy.pdf'}
-    else if(c.status==='Checked'&&!c.checkedLink&&o.checkedLink)c.checkedLink=o.checkedLink});
+    else if(c.status==='Checked'&&!c.checkedLink&&o.checkedLink&&!c.checkedName)c.checkedLink=o.checkedLink});
   // demo Checking order: show a realistic mix on old saved data
   if(isDemo(o.userEmail)&&o.status==='Checking'&&o.copies.length&&o.copies.every(c=>c.status==='Checking')){
     o.copies.forEach((c,i)=>{c.status=i<12?'Checked':(i<18?'Checking':'Uploaded');c.checkedLink=c.status==='Checked'?'demo-checked-copy.pdf':''})}
@@ -246,12 +246,23 @@ async function sbPull(){
       // orders: Supabase wins for status/checked link; local copies/question preserved
       for(const ro of orders){const lo=s.orders.find(o=>o.id===ro.id);
         if(lo){lo.status=ro.status||lo.status;lo.checkedLink=ro.checked_folder_url||lo.checkedLink;
-          lo.title=ro.title||lo.title;lo.subject=ro.subject||lo.subject;lo.cls=ro.class_name||lo.cls}
+          lo.title=ro.title||lo.title;lo.subject=ro.subject||lo.subject;lo.cls=ro.class_name||lo.cls;
+          lo.copyFolderUrl=ro.copy_folder_url||lo.copyFolderUrl;
+          if(ro.question_url){lo.question=lo.question||{};lo.question.url=ro.question_url}
+          lo.drive=lo.drive||{};
+          const cf=driveFolderId(lo.checkedLink),rf=driveFolderId(lo.copyFolderUrl);
+          if(cf){lo.drive.checkedFolderId=cf;lo.drive.checkedFolderUrl=lo.checkedLink}
+          if(rf){lo.drive.rawFolderId=rf;lo.drive.rawFolderUrl=lo.copyFolderUrl}
+          if(!isDemo(lo.userEmail))applyOrderNames(lo)}
         else s.orders.push({id:ro.id,userEmail:ro.teacher_email,userName:(s.users.find(u=>u.email===ro.teacher_email)||{}).name||ro.teacher_email,
           title:ro.title||'',subject:ro.subject||'',cls:ro.class_name||'',date:(ro.created_at||'').slice(0,10),
           status:ro.status||'Uploaded',question:{name:'question-paper.pdf',pages:1,queued:false,url:ro.question_url||null},
-          copies:Array.from({length:ro.copies||0},(_,i)=>({name:'copy-'+(i+1)+'.pdf',pages:8,credits:1,queued:false,status:ro.status==='Ready'?'Checked':(ro.status==='Checking'?'Checking':'Uploaded'),checkedLink:ro.status==='Ready'?(ro.checked_folder_url||''):''})),
-          creditsUsed:ro.credits_used||0,checkedLink:ro.checked_folder_url||'',created:Date.parse(ro.created_at)||Date.now()})}
+          copies:Array.from({length:ro.copies||0},(_,i)=>({name:'copy-'+(i+1)+'.pdf',pages:8,credits:1,queued:false,status:ro.status==='Ready'?'Checked':(ro.status==='Checking'?'Checking':'Uploaded'),checkedLink:''})),
+          creditsUsed:ro.credits_used||0,checkedLink:ro.checked_folder_url||'',copyFolderUrl:ro.copy_folder_url||'',
+          drive:{checkedFolderId:driveFolderId(ro.checked_folder_url),checkedFolderUrl:ro.checked_folder_url||'',
+                 rawFolderId:driveFolderId(ro.copy_folder_url),rawFolderUrl:ro.copy_folder_url||''},
+          created:Date.parse(ro.created_at)||Date.now()});
+          const no=s.orders[s.orders.length-1];if(!isDemo(no.userEmail))applyOrderNames(no)}
       // ledger: remote entries + local demo entries (demo never pushed)
       const demoLed=s.ledger.filter(l=>isDemo(l.email));
       s.ledger=demoLed.concat(ledger.map(l=>({email:l.teacher_email,delta:l.credits,why:l.what,at:Date.parse(l.created_at)||Date.now()})));
@@ -340,7 +351,7 @@ function chip(o){const st=typeof o==='string'?o:o.status;const label=typeof o===
 function paperChip(c){const m={Uploaded:'● Uploaded',Checking:'◌ Checking',Checked:'✔ Checked'};return `<span class="chip ${c.status||'Uploaded'}">${m[c.status]||c.status}</span>`}
 let currentOrderId=null;
 const localPaperFiles={}; // orderId:index -> File (this session only, for in-app viewing)
-function openPapers(id){currentOrderId=id;view='papers';render()}
+function openPapers(id){currentOrderId=id;view='papers';render();fetchChecked(id)}
 function driveEmbed(url){if(!url)return '';
   let m=url.match(/drive\.google\.com\/file\/d\/([^/]+)/);if(m)return 'https://drive.google.com/file/d/'+m[1]+'/preview';
   m=url.match(/drive\.google\.com\/drive\/folders\/([^/?#]+)/);if(m)return 'https://drive.google.com/embeddedfolderview?id='+m[1]+'#list';
@@ -363,17 +374,17 @@ function viewPaper(id,i){const o=Store.get().orders.find(x=>x.id===id);if(!o)ret
 function seeChecked(id,i){const o=Store.get().orders.find(x=>x.id===id);if(!o)return;const c=o.copies[i];
   const src=c.checkedLink||o.checkedLink;
   if(!src)return toast('Checked copy link is not added yet');
-  openViewer('Checked — '+c.name,src)}
+  openViewer('Checked — '+(c.checkedName||c.name),src)}
 function downloadOne(url,name){const a=document.createElement('a');a.href=driveDownload(url);
   a.download=name||'';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 function downloadChecked(id,i){const o=Store.get().orders.find(x=>x.id===id);if(!o)return;const c=o.copies[i];
   const src=c.checkedLink||o.checkedLink;if(!src)return toast('Checked copy link is not added yet');
-  downloadOne(src,'checked-'+c.name);toast('Downloading checked copy: '+c.name)}
+  downloadOne(src,c.checkedName||('checked-'+c.name));toast('Downloading checked copy: '+(c.checkedName||c.name))}
 async function downloadMany(id,indices){const o=Store.get().orders.find(x=>x.id===id);if(!o)return;
   const list=indices.filter(i=>o.copies[i]&&o.copies[i].status==='Checked'&&(o.copies[i].checkedLink||o.checkedLink));
   if(!list.length)return toast('No checked copies selected yet');
   toast('Downloading '+list.length+' checked '+(list.length===1?'copy':'copies')+' — please allow multiple downloads if your browser asks.');
-  for(const i of list){downloadOne(o.copies[i].checkedLink||o.checkedLink,'checked-'+o.copies[i].name);
+  for(const i of list){downloadOne(o.copies[i].checkedLink||o.checkedLink,o.copies[i].checkedName||('checked-'+o.copies[i].name));
     await new Promise(r=>setTimeout(r,400))}}
 function downloadAllChecked(id){const o=Store.get().orders.find(x=>x.id===id);if(!o)return;
   downloadMany(id,o.copies.map((c,i)=>i))}
@@ -385,15 +396,100 @@ function toggleSelectAll(box){document.querySelectorAll('.paperSel:not(:disabled
 async function pdfPages(file){try{const buf=await file.arrayBuffer();const txt=new TextDecoder('latin1').decode(buf);
   const m=txt.match(/\/Type\s*\/Page[^s]/g);return Math.max(1,m?m.length:1)}catch(e){return 1}}
 function toBase64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file)})}
-/* Upload to Google Drive via Apps Script endpoint. Never fakes success. */
-async function driveUpload(file,userName,date,type){
+/* ===== Systematic Drive naming (MUST match drive-upload.gs) =====
+   Order folder: CopyCheck/<Teacher>/<Date>/<Subject>_<Class>_<OrderID>/
+     01_Question_and_Solution · 02_Raw_Copies · 03_Checked_Copies
+     + CHECKED_COPY_NAMES.md (exact checked filenames for the AI/admin)
+   Files: <Teacher>_<Class>_<Subject>_<Date>_<OrderID>_Question.pdf / _Solution.pdf
+          ..._001_Raw.pdf -> ..._001_Checked.pdf                              */
+function namePart(s){s=String(s??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
+  s=s.replace(/&/g,' and ').replace(/[^A-Za-z0-9]+/g,'_').replace(/_+/g,'_').replace(/^_+|_+$/g,'');
+  return (s||'Unnamed').slice(0,40).replace(/_+$/g,'')||'Unnamed'}
+const pad3=n=>('00'+n).slice(-3);
+function orderMeta(o){return{teacherName:o.userName||'Teacher',teacherEmail:o.userEmail||'',
+  subject:o.subject||'Subject',cls:o.cls||'Class',
+  date:/^\d{4}-\d{2}-\d{2}$/.test(o.date||'')?o.date:new Date(o.created||Date.now()).toISOString().slice(0,10),
+  orderId:String(o.id||'CC-ORDER'),copiesCount:(o.copies||[]).length}}
+function baseName(m){return[namePart(m.teacherName),namePart(m.cls),namePart(m.subject),m.date,namePart(m.orderId)].join('_')}
+function fileNames(m){const b=baseName(m),raw=[],checked=[];
+  for(let i=1;i<=m.copiesCount;i++){raw.push(b+'_'+pad3(i)+'_Raw.pdf');checked.push(b+'_'+pad3(i)+'_Checked.pdf')}
+  return{base:b,question:b+'_Question.pdf',solution:b+'_Solution.pdf',raw,checked}}
+function buildManifest(m){const n=fileNames(m),L=[];
+  L.push('# CopyCheck — Checked Copy Names','');
+  L.push('Order: '+m.orderId);
+  L.push('Teacher: '+m.teacherName+(m.teacherEmail?' <'+m.teacherEmail+'>':''));
+  L.push('Class: '+m.cls);L.push('Subject: '+m.subject);L.push('Date: '+m.date);
+  L.push('Total copies: '+m.copiesCount,'');
+  L.push('## Folders');
+  L.push('- `01_Question_and_Solution/` — question paper now; save the AI solution here as the Solution filename below.');
+  L.push('- `02_Raw_Copies/` — raw student copies (already renamed by the app).');
+  L.push('- `03_Checked_Copies/` — save every checked copy here with EXACTLY the Checked filename below.','');
+  L.push('## Question and solution');
+  L.push('- Question: `'+n.question+'`');L.push('- Solution: `'+n.solution+'`','');
+  L.push('## Raw copy -> Checked copy (use these exact names)','');
+  L.push('| # | Raw copy (in 02_Raw_Copies) | Checked copy (save in 03_Checked_Copies) |');
+  L.push('|---|---|---|');
+  for(let i=0;i<m.copiesCount;i++)L.push('| '+(i+1)+' | `'+n.raw[i]+'` | `'+n.checked[i]+'` |');
+  L.push('','The CopyCheck app matches checked copies by these exact filenames and');
+  L.push('automatically shows them to the teacher as Checked with view/download.');
+  L.push('Do not rename, add spaces, or change the number — a different name will not be fetched.','');
+  return L.join('\n')}
+function applyOrderNames(o){const m=orderMeta(o),n=fileNames(m);
+  o.question=o.question||{};o.question.systemName=n.question;o.solutionName=n.solution;
+  o.copies.forEach((c,i)=>{c.rawName=n.raw[i];c.checkedName=n.checked[i];
+    if(!c.originalName&&c.name&&!/^copy-\d+\.pdf$/.test(c.name)&&c.name!==n.raw[i])c.originalName=c.name;
+    c.name=n.raw[i]});
+  return n}
+function driveFolderId(url){if(!url)return null;
+  let m=String(url).match(/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([^/?#]+)/);if(m)return m[1];
+  m=String(url).match(/[?&]id=([^&]+)/);return String(url).includes('drive.google.com')&&m?m[1]:null}
+function newOrderId(){return 'CC-'+new Date().toISOString().slice(2,10).replace(/-/g,'')+'-'+Math.random().toString(36).slice(2,6).toUpperCase()}
+/* Apps Script endpoint. Never fakes success. */
+async function driveApi(payload){
   const ep=Store.get().settings.driveEndpoint;
-  if(!ep)return{queued:true,url:null};
-  const body={userName,date,type,filename:file.name,mimeType:file.type||'application/pdf',base64:await toBase64(file)};
-  const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
-  const j=await r.json();if(!j.ok)throw new Error(j.error||'Drive upload failed');
-  return{queued:false,url:j.fileUrl,folderUrl:j.folderUrl};
-}
+  if(!ep)return{queued:true};
+  const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||'Drive request failed');
+  return j}
+async function driveUpload(file,meta,kind,index){
+  const j=await driveApi({action:'upload',meta,kind,index:index||null,
+    filename:file.name,mimeType:file.type||'application/pdf',base64:await toBase64(file)});
+  if(j.queued)return{queued:true,url:null};
+  return{queued:false,url:j.fileUrl,fileId:j.fileId,fileName:j.fileName,folderUrl:j.folderUrl,drive:j}}
+/* Auto-fetch checked copies: exact checkedName match in 03_Checked_Copies. */
+function applyCheckedFiles(o,files){const byName={};
+  (files||[]).forEach(f=>{if(f&&f.name)byName[f.name]=f});
+  let changed=0;
+  o.copies.forEach(c=>{const f=c.checkedName&&byName[c.checkedName];
+    if(f&&(c.status!=='Checked'||c.checkedLink!==f.url)){c.status='Checked';c.checkedLink=f.url;changed++}});
+  if(changed)deriveOrderStatus(o);
+  return changed}
+const checkedFetchAt={};
+async function fetchChecked(id,force){
+  const o=Store.get().orders.find(x=>x.id===id);
+  if(!o||isDemo(o.userEmail)||!Store.get().settings.driveEndpoint)return 0;
+  const fid=o.drive?.checkedFolderId||driveFolderId(o.checkedLink);
+  if(!fid&&!o.drive)return 0;
+  if(!force&&Date.now()-(checkedFetchAt[id]||0)<30000)return 0;
+  checkedFetchAt[id]=Date.now();
+  try{const j=await driveApi({action:'listChecked',checkedFolderId:fid||null,meta:orderMeta(o)});
+    if(j.queued)return 0;
+    let changed=0;
+    Store.update(s=>{const oo=s.orders.find(x=>x.id===id);if(!oo)return;
+      if(!isDemo(oo.userEmail))applyOrderNames(oo);
+      oo.drive=oo.drive||{};
+      if(j.checkedFolder){oo.drive.checkedFolderId=j.checkedFolder.id;oo.drive.checkedFolderUrl=j.checkedFolder.url;
+        if(!oo.checkedLink)oo.checkedLink=j.checkedFolder.url}
+      changed=applyCheckedFiles(oo,j.files)});
+    if(changed){const _o=Store.get().orders.find(x=>x.id===id);sbPush(()=>sbOrder(_o));
+      if(session&&['papers','orders','checked','dashboard'].includes(view))render();
+      toast(changed+' checked '+(changed===1?'copy':'copies')+' fetched for '+id)}
+    return changed;
+  }catch(e){console.warn('Checked-copy fetch failed for '+id,e);return 0}}
+async function refreshChecked(id){toast('Checking for checked copies…');
+  const n=await fetchChecked(id,true);
+  if(!n){render();toast('No new checked copies found yet for '+id)}}
+function fetchCheckedForOrders(orders){(orders||[]).forEach(o=>{if(o.drive||driveFolderId(o.checkedLink))fetchChecked(o.id)})}
 
 function render(){
   if(session&&session.role==='user'&&!me()){session=null;localStorage.removeItem('cc_session')}
@@ -488,18 +584,27 @@ function paperList(){const s=Store.get();const o=s.orders.find(x=>x.id===current
     <div class="paperbar"><div class="row">
       <label style="margin:0;display:flex;gap:9px;align-items:center;cursor:pointer"><input type="checkbox" style="width:20px;height:20px;accent-color:#12c978" onchange="toggleSelectAll(this)"> Select all checked</label>
       <button class="ghost" onclick="downloadSelected('${o.id}')">⬇ Download Selected</button>
-      <button onclick="downloadAllChecked('${o.id}')">⬇ Download All Checked (${done})</button></div>
+      <button onclick="downloadAllChecked('${o.id}')">⬇ Download All Checked (${done})</button>
+      ${o.drive||driveFolderId(o.checkedLink)?`<button class="ghost" onclick="refreshChecked('${o.id}')">⟳ Refresh Checked Copies</button>`:''}</div>
       ${admin?`<button onclick="savePaperUpdates('${o.id}')">Save Paper Updates</button>`:''}</div>
+    ${admin&&o.drive?`<div class="row" style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:8px">
+      <b>Drive folders:</b>
+      ${o.drive.questionFolderUrl?`<a class="actbtn" target="_blank" rel="noopener" href="${esc(o.drive.questionFolderUrl)}">01 Question &amp; Solution</a>`:''}
+      ${o.drive.rawFolderUrl?`<a class="actbtn" target="_blank" rel="noopener" href="${esc(o.drive.rawFolderUrl)}">02 Raw Copies</a>`:''}
+      ${o.drive.checkedFolderUrl?`<a class="actbtn" target="_blank" rel="noopener" href="${esc(o.drive.checkedFolderUrl)}">03 Checked Copies</a>`:''}
+      ${o.drive.orderFolderUrl?`<a class="actbtn" target="_blank" rel="noopener" href="${esc(o.drive.orderFolderUrl)}">Order Folder</a>`:''}
+      <div class="small" style="flex-basis:100%">Save each checked copy in <b>03_Checked_Copies</b> with the exact expected filename shown under its paper — the app fetches it automatically. Question/solution names: <b>${esc(o.question?.systemName||'')}</b>${o.solutionName?' · <b>'+esc(o.solutionName)+'</b>':''}. See CHECKED_COPY_NAMES.md in the order folder.</div></div>`:''}
     ${admin?`<div class="row" style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:8px">
       <b>Overall order:</b>
       <select id="overallSt" style="width:150px">${['Uploaded','Checking','Ready'].map(x=>`<option ${x===o.status?'selected':''}>${x}</option>`).join('')}</select>
-      <input id="overallLink" placeholder="Checked copies link" value="${esc(o.checkedLink||'')}" style="flex:1;min-width:220px">
+      <input id="overallLink" placeholder="Checked copies folder link" value="${esc(o.checkedLink||'')}" style="flex:1;min-width:220px">
       <button class="ghost" onclick="applyOverall('${o.id}')">Apply Overall Status</button>
       <div class="small" style="flex-basis:100%">Per-paper status/link below is saved with “Save Paper Updates”. Overall status then updates automatically from the papers. “Apply Overall Status” sets every paper to that stage.</div></div>`:''}
     <div>${o.copies.map((c,i)=>{const isChecked=c.status==='Checked';const hasChecked=!!(c.checkedLink||o.checkedLink);
       return `<div class="paperrow">
       <input type="checkbox" class="paperSel" value="${i}" ${isChecked&&hasChecked?'':'disabled'} title="${isChecked?'Select for download':'Available after checking'}">
-      <div class="pname"><b>${esc(c.name)}</b><div class="small">Student paper ${i+1} · ${c.pages||'?'} pages</div></div>
+      <div class="pname"><b>${esc(c.name)}</b><div class="small">Student paper ${i+1} · ${c.pages||'?'} pages${c.originalName?' · uploaded as '+esc(c.originalName):''}</div>
+      ${admin&&c.checkedName?`<div class="small">Expected checked filename: <b style="color:var(--em)">${esc(c.checkedName)}</b></div>`:''}</div>
       <button class="actbtn" onclick="viewPaper('${o.id}',${i})">👁 View</button>
       ${paperChip(c)}
       ${isChecked?`<button class="actbtn" style="border-color:#12c978;color:#2bf598" onclick="seeChecked('${o.id}',${i})">✔ See Checked Copy</button>
@@ -515,29 +620,35 @@ function savePaperUpdates(id){Store.update(s=>{const o=s.orders.find(x=>x.id===i
     o.copies.forEach((c,i)=>{const st=$('pst-'+i),lk=$('plk-'+i);
       if(st)c.status=st.value;if(lk)c.checkedLink=lk.value.trim();
       if(c.status==='Checked'&&!c.checkedLink&&o.checkedLink)c.checkedLink=o.checkedLink});
-    const ol=$('overallLink');if(ol)o.checkedLink=ol.value.trim();
+    const ol=$('overallLink');if(ol&&ol.value.trim()){o.checkedLink=ol.value.trim();
+      o.drive=o.drive||{};o.drive.checkedFolderUrl=o.checkedLink;
+      const fid=driveFolderId(o.checkedLink);if(fid)o.drive.checkedFolderId=fid}
     o.copies.forEach(c=>{if(c.status==='Checked'&&!c.checkedLink&&o.checkedLink)c.checkedLink=o.checkedLink});
     deriveOrderStatus(o)});
   const _o=Store.get().orders.find(x=>x.id===id);sbPush(()=>sbOrder(_o));
   toast('Paper updates saved — overall status: '+_o.status);render()}
 function applyOverall(id){const st=$('overallSt').value,link=$('overallLink').value.trim();
   Store.update(s=>{const o=s.orders.find(x=>x.id===id);if(!o)return;o.checkedLink=link||o.checkedLink;
+    if(link){o.drive=o.drive||{};o.drive.checkedFolderUrl=link;const fid=driveFolderId(link);if(fid)o.drive.checkedFolderId=fid}
     o.copies.forEach(c=>{c.status=st==='Ready'?'Checked':st;
       if(c.status==='Checked'&&!c.checkedLink)c.checkedLink=o.checkedLink});
     o.status=st});
   const _o=Store.get().orders.find(x=>x.id===id);sbPush(()=>sbOrder(_o));
   toast('Overall status applied to all papers: '+st);render()}
-function userChecked(){const mine=Store.get().orders.filter(o=>o.userEmail===session.email&&checkedCount(o)>0).reverse();
+function userChecked(){const all=Store.get().orders.filter(o=>o.userEmail===session.email);fetchCheckedForOrders(all);
+  const mine=all.filter(o=>checkedCount(o)>0).reverse();
   $('main').innerHTML=`<h1>Checked Copies</h1><div class="sub">Tap an order status to open its paper list — view, see checked copies and download them paper by paper.</div>
   <div class="card mt">${mine.length?ordersTable(mine,false):'<div class="small">No checked copies yet. Ready orders will appear here.</div>'}</div>`}
 function userOrders(){let mine=Store.get().orders.filter(o=>o.userEmail===session.email).reverse();
   if(searchQ)mine=mine.filter(o=>(o.id+' '+o.subject+' '+o.cls+' '+o.title).toLowerCase().includes(searchQ));
+  fetchCheckedForOrders(mine);
   $('main').innerHTML=`<h1>My Orders</h1><div class="sub">Tap the status of any order to open its student paper list.${searchQ?' Filter: <b>'+esc(searchQ)+'</b> <a href="#" onclick="searchQ=\'\';render();return false">clear</a>':''}</div>
   <div class="card mt">${ordersTable(mine,false)}</div>`}
 function newOrder(){const u=me();$('main').innerHTML=topbar(u)+'<div class="mt">'+orderForm(u)+'</div>';bindOrderInfo(u)}
-async function submitOrder(){const u=me();const title=(($('oSubject')?.value||'')+' — '+($('oClass')?.value||'')+($('oTitle').value.trim()?' · '+$('oTitle').value.trim():''));
+async function submitOrder(){const u=me();
+  const subject=$('oSubject')?.value||'',cls=$('oClass')?.value||'';
+  const title=subject+' — '+cls+($('oTitle').value.trim()?' · '+$('oTitle').value.trim():'');
   const q=$('oQuestion').files[0],cs=[...$('oCopies').files];
-  
   if(!q)return toast('Please upload the question paper first (Step 1)');
   if(!cs.length)return toast('Please select the student copy PDFs');
   const declared=+($('oCount')?.value||cs.length);
@@ -548,20 +659,39 @@ async function submitOrder(){const u=me();const title=(($('oSubject')?.value||''
   if(cost>u.credits){const oi=$('oInfo');if(oi)oi.innerHTML='<span style="color:var(--red)">Not enough credits — need '+cost+', you have '+u.credits+'.</span> <a target="_blank" rel="noopener" href="'+waLink(buyMsg(u.name,u.email,cost+' credits (upload blocked)'))+'">💬 Buy credit tokens on WhatsApp · '+ADMIN_WA_DISPLAY+'</a>';
     return toast(`Not enough credits — need ${cost}, you have ${u.credits}. Message the admin on WhatsApp to buy tokens.`)}
   $('oSubmit').disabled=true;$('oSubmit').textContent='Uploading…';
-  const date=new Date().toISOString().slice(0,10);
+  const date=new Date().toISOString().slice(0,10),orderId=newOrderId();
+  const meta={teacherName:u.name,teacherEmail:u.email,subject,cls,date,orderId,copiesCount:copies.length};
+  const names=fileNames(meta);
   try{
-    const qPages=await pdfPages(q);const qUp=await driveUpload(q,u.name,date,'Question');
+    // 1) Create the systematic Drive order folders + CHECKED_COPY_NAMES.md first.
+    const created=await driveApi({action:'createOrder',meta});
+    const drive=created.queued?{}:{
+      orderFolderId:created.orderFolder?.id,orderFolderUrl:created.orderFolder?.url,
+      questionFolderId:created.questionFolder?.id,questionFolderUrl:created.questionFolder?.url,
+      rawFolderId:created.rawFolder?.id,rawFolderUrl:created.rawFolder?.url,
+      checkedFolderId:created.checkedFolder?.id,checkedFolderUrl:created.checkedFolder?.url,
+      manifestName:created.manifestName||'CHECKED_COPY_NAMES.md'};
+    // 2) Upload question + raw copies; server renames them systematically.
+    const qPages=await pdfPages(q);const qUp=await driveUpload(q,meta,'question');
     const copyMeta=[];
-    for(const c of copies){const up=await driveUpload(c.file,u.name,date,'Copy');
-      copyMeta.push({name:c.name,pages:c.pages,credits:c.credits,queued:up.queued,url:up.url||null,status:'Uploaded',checkedLink:''})}
+    for(let i=0;i<copies.length;i++){const c=copies[i];
+      const up=await driveUpload(c.file,meta,'raw',i+1);
+      copyMeta.push({name:names.raw[i],originalName:c.name,rawName:names.raw[i],checkedName:names.checked[i],
+        pages:c.pages,credits:c.credits,queued:up.queued,url:up.url||null,fileId:up.fileId||null,
+        status:'Uploaded',checkedLink:''})}
+    // 3) Only now deduct credits and save the order.
     Store.update(s=>{const user=s.users.find(x=>x.email===u.email);user.credits-=cost;
       s.ledger.push({email:u.email,delta:-cost,why:title+' · '+copies.length+' copies',at:Date.now()});
-      s.orders.push({id:'CC-'+(1029+s.orders.length),userEmail:u.email,userName:u.name,title,subject:$('oSubject').value,cls:$('oClass').value,date,status:'Uploaded',
-        question:{name:q.name,pages:qPages,queued:qUp.queued,url:qUp.url||null},copies:copyMeta,creditsUsed:cost,checkedLink:'',created:Date.now()})});
-    const _o=Store.get().orders.at(-1);copies.forEach((c,i)=>localPaperFiles[_o.id+':'+i]=c.file);sbPush(async()=>{await sbOrder(_o);await sbLedger(u.email,-cost,title+' · '+copies.length+' copies')});
-    toast('Order placed ✓ Your papers are being prepared for checking.');
+      s.orders.push({id:orderId,userEmail:u.email,userName:u.name,title,subject,cls,date,status:'Uploaded',
+        question:{name:names.question,originalName:q.name,systemName:names.question,pages:qPages,queued:qUp.queued,url:qUp.url||null,fileId:qUp.fileId||null},
+        solutionName:names.solution,copies:copyMeta,creditsUsed:cost,
+        checkedLink:drive.checkedFolderUrl||'',copyFolderUrl:drive.rawFolderUrl||'',drive,created:Date.now()})});
+    const _o=Store.get().orders.find(o=>o.id===orderId);
+    copies.forEach((c,i)=>localPaperFiles[orderId+':'+i]=c.file);
+    sbPush(async()=>{await sbOrder(_o);await sbLedger(u.email,-cost,title+' · '+copies.length+' copies')});
+    toast('Order placed ✓ Papers uploaded with systematic names. Checked copies will appear here automatically.');
     view='orders';render();
-  }catch(e){toast('Upload failed: '+e.message);$('oSubmit').disabled=false;$('oSubmit').textContent='Upload & Place Order'}
+  }catch(e){toast('Upload failed: '+e.message);const b=$('oSubmit');if(b){b.disabled=false;b.textContent='➤  Create Order'}}
 }
 
 function customPack(a){const u=me();const n=Math.max(1,+($('customCr').value||0));
@@ -674,7 +804,7 @@ function allot(email){const n=+($('al-'+email).value||0);if(n<=0)return toast('P
   Store.update(s=>{s.users.find(u=>u.email===email).credits+=n;
     s.ledger.push({email,delta:n,why:note,at:Date.now()})});
   const _u=Store.get().users.find(u=>u.email===email);sbPush(async()=>{await sbTeacher(_u);await sbLedger(email,n,note)});toast(n+' credits allotted to '+email);render()}
-function adminOrders(){const s=Store.get();
+function adminOrders(){const s=Store.get();fetchCheckedForOrders(s.orders);
   $('main').innerHTML=adminHead('All Orders')+`<div class="sub">Tap an order status to open its paper list — set each paper to Uploaded, Checking or Checked and add its checked-copy link there.</div>
   <div class="card mt">${ordersTable(s.orders.slice().reverse(),true)}</div>`}
 function saveOrder(id){openPapers(id)}
@@ -696,7 +826,7 @@ function adminSettings(){const s=Store.get();
   <div class="small mt">Google sign-in uses the built-in CopyCheck Client ID. You may override it here; saving a blank value restores the built-in Client ID.</div>
   <label>Google OAuth Client ID</label><input id="gcid" placeholder="xxxx.apps.googleusercontent.com" value="${esc(googleClientId())}">
   <button class="mt" onclick="saveGcid()">Save Client ID</button></div>
-  <div class="small mt">Folder structure: <b>&lt;Teacher Name&gt; / &lt;Date&gt; / Question · Copy · Checked Copy</b></div></div>`}
+  <div class="small mt">Folder structure: <b>&lt;Teacher&gt; / &lt;Date&gt; / &lt;Subject&gt;_&lt;Class&gt;_&lt;OrderID&gt; / 01_Question_and_Solution · 02_Raw_Copies · 03_Checked_Copies</b> + CHECKED_COPY_NAMES.md. Uploads are auto-renamed; checked copies saved with the exact names in that file are fetched automatically.</div></div>`}
 function saveGcid(){const v=$('gcid').value.trim()||GOOGLE_CLIENT_ID;Store.update(s=>s.settings.googleClientId=v);gisInitFor='';gisState='idle';toast('Google Client ID saved');render()}
 function saveEp(){Store.update(s=>s.settings.driveEndpoint=$('ep').value.trim());toast('Settings saved');render()}
 
@@ -787,6 +917,26 @@ function saveEp(){Store.update(s=>s.settings.driveEndpoint=$('ep').value.trim())
  Store.update(s=>s.settings.googleClientId='');
  log('google client id default fallback',googleClientId()===GOOGLE_CLIENT_ID&&Store.get().settings.googleClientId===GOOGLE_CLIENT_ID?'YES':'NO');
  log('no one tap prompt',!document.documentElement.innerHTML.includes('accounts.id.'+'prompt')?'YES':'NO');
+ // Systematic Drive naming + manifest + checked auto-fetch matching
+ const _meta={teacherName:'Dr Ritwick Banerjee',teacherEmail:'ritwick92@gmail.com',subject:'Mathematics',cls:'Class 10 (CBSE)',date:'2026-12-28',orderId:'CC-TEST01',copiesCount:3};
+ const _n=fileNames(_meta);
+ log('systematic naming',_n.question==='Dr_Ritwick_Banerjee_Class_10_CBSE_Mathematics_2026-12-28_CC_TEST01_Question.pdf'&&_n.solution.endsWith('_Solution.pdf')&&_n.raw[0].endsWith('_001_Raw.pdf')&&_n.checked[2].endsWith('_003_Checked.pdf')?'YES':'NO '+_n.question);
+ log('name sanitize',namePart('Class 12 (WB)')==='Class_12_WB'&&namePart('  A & B  ')==='A_and_B'?'YES':'NO');
+ const _man=buildManifest(_meta);
+ log('manifest content',_man.includes('# CopyCheck — Checked Copy Names')&&_man.includes('01_Question_and_Solution')&&_man.includes('03_Checked_Copies')&&_man.includes('`'+_n.raw[1]+'` | `'+_n.checked[1]+'`')?'YES':'NO');
+ const _last=Store.get().orders.at(-1);
+ log('order systematic names',_last.copies[0].rawName.endsWith('_001_Raw.pdf')&&_last.copies[0].checkedName.endsWith('_001_Checked.pdf')&&_last.question.systemName.endsWith('_Question.pdf')&&_last.solutionName.endsWith('_Solution.pdf')?'YES':'NO');
+ const _mock={id:'CC-MOCK',userName:'Bidyusu',userEmail:'bidyusu@gmail.com',subject:'Physics',cls:'Class 11 (CBSE)',date:'2026-12-28',status:'Uploaded',
+   copies:[{name:'x',status:'Uploaded',checkedLink:''},{name:'y',status:'Uploaded',checkedLink:''}]};
+ applyOrderNames(_mock);
+ const _chg=applyCheckedFiles(_mock,[{name:_mock.copies[0].checkedName,url:'https://drive.google.com/file/d/AAA/view'},
+   {name:'wrong_name.pdf',url:'https://drive.google.com/file/d/BBB/view'}]);
+ log('listChecked exact-name matching',_chg===1&&_mock.copies[0].status==='Checked'&&_mock.copies[0].checkedLink.includes('/AAA/')&&_mock.copies[1].status==='Uploaded'&&_mock.status==='Checking'?'YES':'NO');
+ log('drive folder id parse',driveFolderId('https://drive.google.com/drive/folders/ABC123?usp=sharing')==='ABC123'?'YES':'NO');
+ session={role:'admin',email:ADMINS[0].email,name:ADMINS[0].name};
+ Store.update(s=>{const o=s.orders.find(x=>x.id===_last.id);o.drive={checkedFolderId:'F1',checkedFolderUrl:'https://drive.google.com/drive/folders/F1',rawFolderUrl:'https://drive.google.com/drive/folders/F2',questionFolderUrl:'https://drive.google.com/drive/folders/F3'}});
+ openPapers(_last.id);
+ log('admin expected checked filename',document.body.textContent.includes('Expected checked filename')&&document.body.textContent.includes(_last.copies[0].checkedName)&&document.body.textContent.includes('03 Checked Copies')&&document.body.textContent.includes('Refresh Checked Copies')?'YES':'NO');
  const pre=document.createElement('pre');pre.id='selftest';pre.textContent=out.join('\n');document.body.appendChild(pre);
 })();
 render();sbPull();
