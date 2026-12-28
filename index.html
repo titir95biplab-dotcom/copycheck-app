@@ -115,11 +115,8 @@ td{padding:15px 14px;border-bottom:1px solid #14263f;vertical-align:middle}
     <div id="googleBtn" style="margin-top:18px;display:flex;justify-content:center;min-height:44px"></div>
     <button id="googleFallback" class="gbtn" style="margin-top:18px;display:none" onclick="initGoogleButton(true)"><span id="gMark"></span> Continue with Gmail</button>
     <div class="small" id="googleState" style="text-align:center;margin-top:8px">Loading Google sign-in…</div>
-    <div class="small" style="text-align:center;margin:12px 0 2px">— or enter your Gmail —</div>
   </div>
-  <label>Gmail</label><input id="email" type="email" placeholder="you@gmail.com" autocomplete="email" oninput="onEmailInput()">
-  <div class="small" id="roleHint" style="margin-top:8px"></div>
-  <button id="loginBtn" style="width:100%;margin-top:18px" onclick="login()">Continue →</button>
+  <div class="small" style="text-align:center;margin-top:10px">Admin and teachers sign in with Google only.</div>
   <div class="small" style="margin-top:12px;text-align:center">No teacher access yet? Message the admin on WhatsApp for access and credit tokens:<br>
   <a class="wabtn" style="margin-top:9px" target="_blank" rel="noopener" href="https://wa.me/917980143221?text=Hi%2C%20I%20would%20like%20CopyCheck%20teacher%20access%20and%20credit%20tokens.%20My%20Gmail%3A%20">💬 WhatsApp Admin · +91 79801 43221</a></div>
   <div class="err" id="loginErr"></div>
@@ -265,14 +262,12 @@ async function sbPull(){
 }
 
 let session=JSON.parse(localStorage.getItem('cc_session')||'null');
+if(session&&!session.gv){session=null;localStorage.removeItem('cc_session')} // pre-Google-verified sessions are invalid
 let view='dashboard';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3400)}
-function onEmailInput(){const email=$('email').value.trim().toLowerCase();const adm=adminByEmail(email);
-  $('roleHint').innerHTML=adm?('🛡️ Admin Gmail recognised — <b>'+esc(adm.name)+'</b>.'):'';
-  $('loginBtn').textContent=adm?'Open Admin Panel →':'Continue →';
-  if(adm)$('loginErr').textContent=''}
+function onEmailInput(){}
 /* Google sign-in (GIS): official rendered button — the One Tap prompt is silently
    suppressed by browsers, so it is NOT used. Client ID defaults to the built-in
    GOOGLE_CLIENT_ID whenever the stored setting is empty. */
@@ -282,16 +277,18 @@ function onGoogleCredential(r){
   try{const part=r.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
     const pl=JSON.parse(decodeURIComponent(escape(atob(part.padEnd(Math.ceil(part.length/4)*4,'=')))));
     const email=String(pl.email||'').trim().toLowerCase();
-    if(!email||pl.email_verified===false)throw new Error('no verified email');
-    $('email').value=email;onEmailInput();
-    login();
-  }catch(e){$('loginErr').textContent='Google sign-in failed. Please type your Gmail below and continue.';$('email').focus()}}
+    if(!email||pl.email_verified!==true)throw new Error('no verified email');
+    if(pl.aud!==googleClientId())throw new Error('wrong audience');
+    if(!['accounts.google.com','https://accounts.google.com'].includes(pl.iss))throw new Error('wrong issuer');
+    if(!pl.exp||pl.exp*1000<Date.now())throw new Error('expired');
+    login(email);
+  }catch(e){$('loginErr').textContent='Google sign-in could not be verified. Please try again with the Google button.'}}
 function showGoogleError(){
   gisState='error';
   const w=$('googleBtn'),f=$('googleFallback'),st=$('googleState');
   if(w)w.style.display='none';if(f)f.style.display='flex';
-  if(st)st.textContent='Google sign-in could not load. Tap “Continue with Gmail” to retry, or type your Gmail below.';
-  const e=$('loginErr');if(e&&!session)e.textContent='Google sign-in could not load. Please retry, or type your Gmail below and continue.'}
+  if(st)st.textContent='Google sign-in could not load. Tap “Continue with Gmail” to retry.';
+  const e=$('loginErr');if(e&&!session)e.textContent='Google sign-in could not load. Please retry.'}
 function renderGoogleButton(){
   try{
     const cid=googleClientId(),wrap=$('googleBtn');
@@ -320,14 +317,16 @@ function initGoogleButton(force){
   document.head.appendChild(sc);
   setTimeout(()=>{if(gisState==='loading')showGoogleError()},12000)}
 function googleLogin(){initGoogleButton(true)}
-function login(){const email=$('email').value.trim().toLowerCase();const s=Store.get();
+function login(verifiedEmail){
+  // Google-verified identity ONLY (admin + teacher + demo). No typed-email path exists.
+  const email=String(verifiedEmail||'').trim().toLowerCase();const s=Store.get();
+  if(!email){$('loginErr').textContent='Please sign in with the Google button above.';return}
   const adm=adminByEmail(email);
-  if(adm){session={role:'admin',email,name:adm.name}}
-  else{if(!isGmail(email)){$('loginErr').textContent='Please enter a valid Gmail address (you@gmail.com).';return}
-    let u=s.users.find(u=>u.email===email);
+  if(adm){session={role:'admin',email,name:adm.name,gv:1}}
+  else{let u=s.users.find(u=>u.email===email);
     if(!u&&isDemo(email)){Store.update(x=>x.users.unshift({name:'Bidyusu',email,credits:42,created:Date.now()}));u=Store.get().users.find(u=>u.email===email)}
-    if(!u){$('loginErr').innerHTML='This Gmail has not been added by the admin yet. For access and credit tokens, message us on WhatsApp: <a target="_blank" rel="noopener" href="'+waLink(accessMsg(email))+'">💬 '+ADMIN_WA_DISPLAY+'</a>';return}
-    session={role:'user',email}}
+    if(!u){$('loginErr').innerHTML='This Google account ('+esc(email)+') is not authorized yet. For access and credit tokens, message the admin on WhatsApp: <a target="_blank" rel="noopener" href="'+waLink(accessMsg(email))+'">💬 '+ADMIN_WA_DISPLAY+'</a>';return}
+    session={role:'user',email,gv:1}}
   localStorage.setItem('cc_session',JSON.stringify(session));view='dashboard';render()}
 function logout(){session=null;searchQ='';view='dashboard';localStorage.removeItem('cc_session');$('loginErr').textContent='';render();onEmailInput();toast('Signed out')}
 function me(){return Store.get().users.find(u=>u.email===session.email)}
@@ -590,7 +589,7 @@ let searchQ='';
 function doSearch(q){searchQ=(q||'').trim().toLowerCase();view='orders';render();
   if(searchQ)toast('Showing orders matching "'+q.trim()+'"')}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('searchBox')?.focus()}
-  if(e.key==='Enter'&&document.activeElement&&['email'].includes(document.activeElement.id))login()});
+  });
 function topActions(){const unseen=notifItems().some(n=>n.at>+(localStorage.getItem('cc_notif_seen')||0));
   return `<div class="topactions">
   <div class="ddwrap"><button class="bellbtn" id="bellBtn" onclick="toggleNotif(event)" title="Notifications" aria-label="Notifications">${I.bell}${unseen?'<span class="dot" id="bellDot"></span>':''}</button><div id="notifMenu"></div></div>
@@ -701,11 +700,6 @@ function adminSettings(){const s=Store.get();
 function saveGcid(){const v=$('gcid').value.trim()||GOOGLE_CLIENT_ID;Store.update(s=>s.settings.googleClientId=v);gisInitFor='';gisState='idle';toast('Google Client ID saved');render()}
 function saveEp(){Store.update(s=>s.settings.driveEndpoint=$('ep').value.trim());toast('Settings saved');render()}
 
-/* Demo deep-links: ?demo=user | ?demo=admin | ?demo=orders (for screenshots/testing) */
-(function(){const d=new URLSearchParams(location.search).get('demo');if(!d)return;
-  if(d==='admin'||d==='adminlog'){session={role:'admin',email:ADMINS[0].email,name:ADMINS[0].name};view=d==='adminlog'?'creditlog':'users'}
-  else{session={role:'user',email:'bidyusu@gmail.com'};view=d==='orders'?'orders':d==='credits'?'credits':d==='papers'?'papers':'dashboard';if(d==='papers'||d==='viewer'){currentOrderId='CC-1028';view='papers'}}
-  localStorage.setItem('cc_session',JSON.stringify(session));render();if(d==='viewer')seeChecked('CC-1028',0)})();
 
 /* ?selftest=1 — automated flow test, results in #selftest */
 (async function(){if(!new URLSearchParams(location.search).has('selftest'))return;
@@ -738,7 +732,7 @@ function saveEp(){Store.update(s=>s.settings.driveEndpoint=$('ep').value.trim())
  logout();log('sign out works',!session&&$('login').style.display!=='none'?'YES':'NO');
  log('demo checked copy button',!!document.querySelector('a[href="demo-checked-copy.pdf"]')&&document.body.textContent.includes('View Demo Checked Copy')&&document.body.textContent.includes('77/100')?'YES':'NO');
  log('no try demo account button',!$('demoAccountBtn')&&!document.body.innerText.includes('Try Demo Account')&&!document.body.innerText.includes('Explore the teacher dashboard with sample orders')&&!document.body.innerText.includes('Demo access')?'YES':'NO');
- $('email').value='bidyusu@gmail.com';onEmailInput();login();
+ login();log('no typed login path',!session&&!$('email')&&!$('loginBtn')?'YES':'NO');login('bidyusu@gmail.com');
  log('demo account logs in',session&&session.role==='user'&&session.email==='bidyusu@gmail.com'&&$('login').style.display==='none'&&document.body.textContent.includes('Bidyusu')?'YES':'NO');
  log('demo dashboard sample orders',Store.get().orders.some(o=>o.userEmail==='bidyusu@gmail.com'&&checkedCount(o)>0)&&document.body.textContent.includes('Credits')?'YES':'NO');
  session={role:'user',email:'bidyusu@gmail.com'};view='dashboard';render();
@@ -781,12 +775,11 @@ function saveEp(){Store.update(s=>s.settings.driveEndpoint=$('ep').value.trim())
  // Single Gmail login routing + no technical indicators
  logout();
  log('no login tabs',!$('tabUser')&&!$('tabAdmin')&&!document.body.innerText.includes('Teacher Login')?'YES':'NO');
- $('email').value='bidyusu@gmail.com';onEmailInput();
- log('no extra password field', !$('passWrap')&&!$('pass')?'YES':'NO');
- login();log('teacher routes to dashboard',session&&session.role==='user'&&session.email==='bidyusu@gmail.com'?'YES':'NO');
- logout();$('email').value='titir95biplab@gmail.com';onEmailInput();
- log('admin email recognised direct', document.body.textContent.includes('Admin Gmail recognised')&&!$('pass')?'YES':'NO');
- login();
+ log('no extra password field', !$('passWrap')&&!$('pass')&&!$('email')?'YES':'NO');
+ login('bidyusu@gmail.com');log('teacher routes to dashboard',session&&session.role==='user'&&session.email==='bidyusu@gmail.com'?'YES':'NO');
+ logout();
+ log('no typed email field', !$('email')&&!$('pass')?'YES':'NO');
+ login();log('unverified login rejected',!session?'YES':'NO');login('stranger@gmail.com');log('unknown google account rejected',!session&&document.body.textContent.includes('not authorized')?'YES':'NO');login('titir95biplab@gmail.com');
  log('admin routes to admin panel',session&&session.role==='admin'&&document.body.textContent.includes('Admin Dashboard')?'YES':'NO');
  log('no technical indicators',!document.body.innerText.includes('Drive connected')&&!document.body.innerText.includes('Backend connected')&&!document.body.innerText.includes('Supabase')&&!$('driveState')?'YES':'NO');
  logout();
