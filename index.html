@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CopyCheck — Human-Style Copy Checking Service</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{--bg:#050d1a;--panel:#0a1626;--panel2:#0c1a2e;--line:#1b2f4a;--txt:#f2f7ff;--mut:#9db2cc;--em:#22e58a;--em2:#0fbf74;--amber:#ffb020;--red:#ff5c7a;--blue:#4da3ff}
+body{background:radial-gradient(900px 500px at 90% -10%,#0e2c4d 0,transparent 55%),var(--bg);color:var(--txt);min-height:100vh}
+a{color:var(--em);text-decoration:none}button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font-weight:700;background:linear-gradient(135deg,#2bf598,#12c978);color:#03240f}
+button.ghost{background:#0d1d33;border:1px solid var(--line);color:var(--txt)}button:disabled{opacity:.45;cursor:not-allowed}
+input,select{width:100%;padding:12px 14px;border-radius:9px;border:1px solid var(--line);background:#0a1830;color:var(--txt);outline:none;font-size:14.5px}
+input:focus,select:focus{border-color:var(--em)}label{font-size:13.5px;color:#dbe7f7;display:block;margin:14px 0 7px;font-weight:600}
+label i{color:#ff4d6d;font-style:normal}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:20px}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}.loginbox{width:min(430px,100%)}
+.logo{display:flex;align-items:center;gap:12px}.logomark{width:52px;height:52px;display:grid;place-items:center}
+h1{font-size:27px;letter-spacing:-.02em}.sub{color:var(--mut);font-size:14.5px;line-height:1.5;margin-top:5px}
+.tabs{display:flex;gap:8px;margin:18px 0 4px}.tabs button{flex:1;background:#081830;color:var(--mut);border:1px solid var(--line)}
+.tabs button.on{background:linear-gradient(135deg,#2bf598,#12c978);color:#03240f;border-color:transparent}
+.demo{margin-top:16px;font-size:13px;color:var(--mut);background:#081830;border:1px dashed var(--line);border-radius:12px;padding:12px;line-height:1.7}
+.demobtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;margin-top:16px;padding:15px 18px;border-radius:13px;background:linear-gradient(135deg,#0ea968,#12c978);color:#04150c;font-weight:800;font-size:16px;text-decoration:none;box-shadow:0 10px 26px rgba(18,201,120,.28)}
+.demobtn:hover{filter:brightness(1.07)}
+.democard{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:20px 24px;margin:0 0 18px;border-color:#12c978}
+.democard .demobtn{width:auto;margin-top:0;white-space:nowrap}
+.err{color:var(--red);font-size:13px;margin-top:10px;min-height:18px}
+#app{display:none;grid-template-columns:308px 1fr;min-height:100vh}
+aside{border-right:1px solid #14263f;padding:26px 18px 18px;background:linear-gradient(180deg,#071426,#050e1c);position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column}
+aside .tagline{color:var(--mut);font-size:13px;margin-top:2px}
+.nav{margin-top:34px}.nav button{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:transparent;color:#e6eefb;margin:6px 0;padding:14px 16px;border-radius:10px;font-size:17px;font-weight:600}
+.nav button svg{width:24px;height:24px;flex:none}.nav button.on{background:linear-gradient(90deg,#0a8a5f,#0fbf74);color:#fff}
+.promo{margin-top:26px;background:linear-gradient(180deg,#0a2e26,#071a24);border:1px solid #14532d;border-radius:16px;padding:24px 20px;text-align:center;position:relative;z-index:1}
+.promo h3{margin:12px 0 16px;font-size:21px;line-height:1.3}.promo li{text-align:left;color:#dbe7f7;font-size:14.5px;margin:10px 0;list-style:none;display:flex;gap:10px;align-items:center}
+.promo li b{color:var(--em)}
+.wave{margin:auto -18px 0;height:90px;background:radial-gradient(120% 160% at 20% 120%,#0fbf74 0,#065f46 38%,transparent 72%);opacity:.55;border-radius:50% 50% 0 0}
+main{padding:22px 26px;max-width:1340px;width:100%;margin:0 auto}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:20px}
+.searchwrap{flex:1;max-width:560px;margin-left:auto;position:relative}.searchwrap input{padding:14px 90px 14px 46px;border-radius:11px;background:#0a1830}
+.searchwrap svg{position:absolute;left:15px;top:15px;width:20px;height:20px;color:var(--mut)}
+.kbd{position:absolute;right:12px;top:11px;border:1px solid var(--line);border-radius:7px;padding:3px 9px;color:var(--mut);font-size:12.5px;background:#0d1d33}
+.creditpill{display:flex;align-items:center;gap:9px;background:#063d2c;border:1.5px solid #12c978;color:#eafff3;padding:12px 20px;border-radius:11px;font-weight:800;font-size:16.5px;white-space:nowrap}
+.topactions{display:flex;align-items:center;gap:12px;flex:none}
+.ddwrap{position:relative;flex:none}
+.bellbtn{width:46px;height:46px;min-width:46px;aspect-ratio:1/1;border-radius:12px;padding:0;display:grid;place-items:center;background:#0d1d33;border:1px solid var(--line);color:#e6eefb;position:relative;flex:none}
+.bellbtn svg{width:24px;height:24px;display:block}
+.bellbtn .dot{position:absolute;top:8px;right:9px;width:10px;height:10px;border-radius:50%;background:#ff4d6d;border:2px solid #0d1d33}
+.avatar{width:46px;height:46px;min-width:46px;aspect-ratio:1/1;border-radius:50%;background:linear-gradient(135deg,#9db8d9,#4a6a94);display:grid;place-items:center;color:#dbe7f7;flex:none;padding:0;border:0;cursor:pointer}
+.avatar svg{width:26px;height:26px;display:block}
+.dropdown{position:absolute;right:0;top:calc(100% + 10px);width:min(360px,calc(100vw - 24px));background:#0b1c33;border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);z-index:60;overflow:hidden;text-align:left}
+.dropdown h3{font-size:16px;padding:16px 18px 10px}
+.dropdown .dsub{color:var(--mut);font-size:13px;padding:0 18px 12px;line-height:1.5;word-break:break-all}
+.notif{display:flex;gap:12px;width:100%;text-align:left;background:transparent;color:var(--txt);border-top:1px solid #14263f;border-radius:0;padding:14px 18px;font-weight:600;align-items:flex-start}
+.notif:hover,.dditem:hover{background:#10263f}
+.notif .nic{width:36px;height:36px;min-width:36px;aspect-ratio:1/1;border-radius:50%;display:grid;place-items:center;font-size:17px}
+.notif small{display:block;color:var(--mut);font-weight:500;margin-top:3px;line-height:1.45}
+.dditem{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;color:var(--txt);border-top:1px solid #14263f;border-radius:0;padding:14px 18px;font-weight:600}
+.dditem.danger{color:#ffd7df}
+.ddhead{display:flex;align-items:center;gap:14px;padding:18px}
+.ddhead .avatar{cursor:default}
+.ddhead b{font-size:16.5px}.ddhead .small{word-break:break-all}
+.creditline{margin:0 18px 14px;background:#063d2c;border:1px solid #12c978;border-radius:10px;padding:11px 14px;font-weight:800;color:#eafff3}
+.stats{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:18px;margin:22px 0 18px}
+.stat{display:flex;gap:18px;align-items:center;padding:22px 24px;border-radius:14px}
+.stat .ic{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;flex:none}.stat .ic svg{width:32px;height:32px}
+.ic.blue{background:#173a63;color:#7db8ff}.ic.purple{background:#43307a;color:#c4a8ff}.ic.green{background:#065f46;color:#2bf598}
+.stat .l{color:#dbe7f7;font-size:15.5px;font-weight:600}.stat .n{font-size:36px;font-weight:800;line-height:1.15}
+.stat .trend{margin-left:auto;text-align:right}.trend b{color:var(--em);font-size:16px}.trend span{display:block;color:var(--mut);font-size:12.5px;margin-top:3px}
+.stat.bluecard{background:linear-gradient(135deg,#0d2138,#0a1830)}.stat.purplecard{background:linear-gradient(135deg,#2a1d57,#171036);border-color:#3b2a63}
+.stat.greencard{background:linear-gradient(135deg,#06402f,#0a2e26);border-color:#14532d}
+.buybtn{background:transparent;border:1.5px solid #12c978;color:#eafff3;margin-left:auto;display:flex;gap:8px;align-items:center;padding:11px 16px}
+.orderpanel{padding:22px 24px}.panelhead{display:flex;justify-content:space-between;align-items:flex-start}
+.panelhead h2{font-size:21px;display:flex;gap:12px;align-items:center}.panelhead h2 svg{color:var(--em);width:30px;height:30px}
+.ordergrid{display:grid;grid-template-columns:1fr 1fr 300px;gap:18px;margin-top:18px}
+.stepnum{display:inline-grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#12c978;color:#03240f;font-weight:900;font-size:13.5px;margin-right:9px}
+.steplabel{font-size:16.5px;font-weight:700;margin-bottom:12px}
+.drop{border:1.6px dashed #1f9d74;border-radius:13px;padding:30px 16px 24px;text-align:center;background:linear-gradient(180deg,#0a2b28,#081e22);min-height:218px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.drop b{font-size:16px}.drop .small{color:var(--mut);font-size:13px;margin-top:5px}
+.choose{display:inline-flex;gap:8px;align-items:center;border:1.5px solid #12c978;color:#eafff3;padding:10px 22px;border-radius:9px;font-weight:700;margin-top:14px;cursor:pointer;background:rgba(18,201,120,.08)}
+.createbtn{width:100%;margin-top:18px;padding:17px;font-size:17px;border-radius:11px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{color:#c9d9ef;font-size:13.5px;text-align:left;padding:12px 14px;background:#0d1d33;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+th:first-child{border-left:1px solid var(--line);border-radius:9px 0 0 9px}th:last-child{border-right:1px solid var(--line);border-radius:0 9px 9px 0}
+td{padding:15px 14px;border-bottom:1px solid #14263f;vertical-align:middle}
+.oid{color:var(--em);font-weight:800}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:99px;font-size:13px;font-weight:800;white-space:nowrap}
+.chip.Uploaded{background:#14335c;color:#7db8ff}.chip.Checking{background:#4a3503;color:#ffd88a}.chip.Ready{background:#065f46;color:#2bf598}
+.chip.Checked{background:#065f46;color:#2bf598}.statusbtn{padding:0;background:transparent;border:0}.statusbtn .chip{cursor:pointer}.statusbtn:hover .chip{filter:brightness(1.25);outline:1.5px solid currentColor}
+.paperbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:16px 0}
+.paperrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:15px 6px;border-bottom:1px solid #14263f}
+.paperrow .pname{flex:1;min-width:170px}.paperrow .pname b{word-break:break-all}
+.paperrow input[type=checkbox]{width:20px;height:20px;accent-color:#12c978;flex:none}
+.paperrow select{width:132px;padding:9px}.paperrow .plink{width:230px;padding:9px}
+#viewer{position:fixed;inset:0;background:rgba(2,8,18,.88);z-index:200;display:none;flex-direction:column;padding:18px}
+#viewer .vhead{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+#viewer iframe{flex:1;width:100%;border:1px solid var(--line);border-radius:14px;background:#fff;min-height:0}
+@media(max-width:700px){#viewer{padding:10px}.paperrow .plink{width:100%}.paperrow select{flex:1}}
+.actbtn{background:#0d1d33;border:1px solid var(--line);color:#e6eefb;padding:8px 16px;border-radius:9px;display:inline-flex;gap:7px;align-items:center;font-weight:600}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.mt{margin-top:18px}.small{font-size:12.5px;color:var(--mut);line-height:1.6}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#0e2a4a;border:1px solid var(--em);color:var(--txt);padding:12px 20px;border-radius:12px;display:none;z-index:9}
+.pos{color:var(--em);font-weight:800}
+.gbtn{width:100%;background:#fff;color:#1f2937;display:flex;align-items:center;justify-content:center;gap:12px;padding:13px;font-size:15.5px;border:1px solid #d1d5db}
+.wabtn{display:inline-flex;align-items:center;gap:9px;background:#25d366;color:#06351a;padding:12px 18px;border-radius:10px;font-weight:800}
+.packgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
+.pack{padding:24px;text-align:center}.pack .big{font-size:34px;font-weight:900}.pack.hot{border-color:#12c978;box-shadow:0 0 0 1px #12c978 inset}
+.lowbanner{background:#4a3503;border:1px solid #ffb020;color:#ffd88a;border-radius:12px;padding:14px 18px;margin:0 0 18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+@media(max-width:900px){.packgrid{grid-template-columns:1fr}}.neg{color:#e6eefb;font-weight:700}
+@media(max-width:1100px){.ordergrid{grid-template-columns:1fr}.stats{grid-template-columns:1fr}#app{grid-template-columns:1fr}aside{position:static;height:auto}}
+.card{overflow-x:auto}table{min-width:640px}body{overflow-x:hidden}main,aside{min-width:0;max-width:100vw}.promo svg{max-width:100%}
+@media(max-width:1350px){.searchwrap{max-width:340px}.kbd{display:none}.searchwrap input{padding-right:16px}}
+@media(max-width:700px){main{padding:16px 12px}.topbar{flex-wrap:wrap}.searchwrap{order:3;flex-basis:100%;margin-left:0}.grid2{grid-template-columns:1fr}h1{font-size:23px}.dropdown{left:-6px;right:auto;width:min(340px,calc(100vw - 96px))}}
+</style></head><body>
+
+<div id="login"><div class="card loginbox">
+  <div class="logo"><div class="logomark" id="logoMark2"></div><div><h1>CopyCheck</h1><div class="sub">Human-style copy checking, checked like a teacher.</div></div></div>
+  <div id="gmailWrap">
+    <div id="googleBtn" style="margin-top:18px;display:flex;justify-content:center;min-height:44px"></div>
+    <button id="googleFallback" class="gbtn" style="margin-top:18px;display:none" onclick="initGoogleButton(true)"><span id="gMark"></span> Continue with Gmail</button>
+    <div class="small" id="googleState" style="text-align:center;margin-top:8px">Loading Google sign-in…</div>
+    <div class="small" style="text-align:center;margin:12px 0 2px">— or enter your Gmail —</div>
+  </div>
+  <label>Gmail</label><input id="email" type="email" placeholder="you@gmail.com" autocomplete="email" oninput="onEmailInput()">
+  <div class="small" id="roleHint" style="margin-top:8px"></div>
+  <button id="loginBtn" style="width:100%;margin-top:18px" onclick="login()">Continue →</button>
+  <div class="small" style="margin-top:12px;text-align:center">No teacher access yet? Message the admin on WhatsApp for access and credit tokens:<br>
+  <a class="wabtn" style="margin-top:9px" target="_blank" rel="noopener" href="https://wa.me/917980143221?text=Hi%2C%20I%20would%20like%20CopyCheck%20teacher%20access%20and%20credit%20tokens.%20My%20Gmail%3A%20">💬 WhatsApp Admin · +91 79801 43221</a></div>
+  <div class="err" id="loginErr"></div>
+  <a class="demobtn" id="demoBtn" href="demo-checked-copy.pdf" target="_blank" rel="noopener">📄 View Demo Checked Copy</a>
+  <div class="small" style="text-align:center;margin-top:8px">Demo: Integration Practice-2 — checked copy (77/100)</div>
+  <div class="demo"><span class="small">Only Gmails added by the admin can log in as teachers.</span></div>
+</div></div>
+
+<div id="app">
+<aside>
+  <div class="logo"><div class="logomark" id="logoMark"></div><div><b style="font-size:27px;letter-spacing:-.02em">CopyCheck</b><div class="tagline">Copy Checking for Teachers</div><div class="small" id="who"></div></div></div>
+  <div class="nav" id="nav"></div>
+  <button id="signOutBtn" onclick="logout()" style="width:100%;margin-top:18px;background:#3a1020;border:1.5px solid #ff5c7a;color:#ffd7df;padding:14px;font-size:16px">⏻&nbsp; Sign Out</button>
+  <div class="promo" id="promoCard"><div id="promoArt"></div><h3>Save Time<br>on Copy Checking</h3><ul>
+    <li><b>✔</b> Accurate &amp; Consistent</li><li><b>✔</b> Detailed Marking Report</li><li><b>✔</b> Download in One Click</li></ul></div>
+  
+  <div class="wave"></div>
+</aside>
+<main id="main"></main>
+</div>
+<div id="toast"></div>
+<div id="viewer" role="dialog" aria-label="Paper viewer">
+  <div class="vhead"><b id="viewerTitle" style="font-size:18px;word-break:break-all"></b>
+  <div class="row"><a class="actbtn" id="viewerOpen" href="#" target="_blank" rel="noopener">Open in new tab</a>
+  <button onclick="closeViewer()">✕ Close</button></div></div>
+  <iframe id="viewerFrame" title="Paper preview"></iframe>
+  <div class="small" id="viewerNote" style="margin-top:10px"></div>
+</div>
+
+<script>
+/* ===== Data layer (adapter: swap localStorage for Supabase later) ===== */
+const ADMINS=[{name:'Dr Biplab Bawali',email:'titir95biplab@gmail.com'},{name:'Dr Ritwick Banerjee',email:'ritwick92@gmail.com'}];
+const GOOGLE_CLIENT_ID='92985848140-pp3jp6s76nmh1jjcrofc83ftubnm34qk.apps.googleusercontent.com'; // built-in default; Admin Settings may override, blank restores this
+const adminByEmail=e=>ADMINS.find(a=>a.email===e);
+const ADMIN_WA='917980143221', ADMIN_WA_DISPLAY='+91 79801 43221';
+const waLink=msg=>'https://wa.me/'+ADMIN_WA+'?text='+encodeURIComponent(msg);
+const isGmail=e=>/^[a-z0-9._%+-]+@gmail\.com$/i.test(e);
+function buyMsg(name,email,pack){return `Hi, I would like to buy CopyCheck credit tokens.\nName: ${name}\nGmail: ${email}\nPack: ${pack}\nPlease allot the credits after payment.`}
+function accessMsg(email){return `Hi, I would like CopyCheck teacher access.\nMy Gmail: ${email||''}\nPlease add me and share the credit token details.`}
+function seedCopies(n,checked,checking){return Array.from({length:n},(_,i)=>({name:'copy-'+(i+1)+'.pdf',pages:8,credits:1,queued:false,
+  status:i<checked?'Checked':(i<checked+checking?'Checking':'Uploaded'),
+  checkedLink:i<checked?'demo-checked-copy.pdf':'',url:'demo-checked-copy.pdf'}))}
+function normalizeOrders(s){(s.orders||[]).forEach(o=>{o.copies=o.copies||[];
+  o.copies.forEach((c,i)=>{if(!c.status)c.status=o.status==='Ready'?'Checked':(o.status==='Checking'?'Checking':'Uploaded');
+    if(c.checkedLink===undefined)c.checkedLink='';
+    if(isDemo(o.userEmail)){if(!c.url)c.url='demo-checked-copy.pdf';
+      if(o.status==='Checking'&&c.status==='Checked'&&i>=12){/* keep */}
+      if(c.status==='Checked'&&!c.checkedLink)c.checkedLink='demo-checked-copy.pdf'}
+    else if(c.status==='Checked'&&!c.checkedLink&&o.checkedLink)c.checkedLink=o.checkedLink});
+  // demo Checking order: show a realistic mix on old saved data
+  if(isDemo(o.userEmail)&&o.status==='Checking'&&o.copies.length&&o.copies.every(c=>c.status==='Checking')){
+    o.copies.forEach((c,i)=>{c.status=i<12?'Checked':(i<18?'Checking':'Uploaded');c.checkedLink=c.status==='Checked'?'demo-checked-copy.pdf':''})}
+  if(isDemo(o.userEmail)&&o.checkedLink&&o.checkedLink.includes('EXAMPLE'))o.checkedLink='demo-checked-copy.pdf'})}
+const Store={
+  key:'cc_store_v1',
+  load(){let s=localStorage.getItem(this.key);if(s){s=JSON.parse(s);s.settings=s.settings||{};if(!s.settings.googleClientId)s.settings.googleClientId=GOOGLE_CLIENT_ID;if(!s.settings.driveEndpoint&&!new URLSearchParams(location.search).has('selftest')){s.settings.driveEndpoint='https://script.google.com/macros/s/AKfycby-9xitMC3RJRzfwGOCNGDac0gU7GpctnheQf0ghxhgxqIJ5XJeS5UADLM2xqSTzfxSNQ/exec'}
+     (s.users||[]).forEach(u=>{if(u.email==='teacher@demo.com'){u.email='bidyusu@gmail.com';if(u.name==='Demo Teacher')u.name='Bidyusu'}});
+     (s.orders||[]).forEach(o=>{if(o.userEmail==='teacher@demo.com'){o.userEmail='bidyusu@gmail.com';if(o.userName==='Demo Teacher')o.userName='Bidyusu'}});
+     (s.ledger||[]).forEach(l=>{if(l.email==='teacher@demo.com')l.email='bidyusu@gmail.com'});
+     normalizeOrders(s);this.save(s);return s}
+    s={users:[{name:'Bidyusu',email:'bidyusu@gmail.com',credits:42,created:Date.now()}],
+       orders:[
+        {id:'CC-1026',userEmail:'bidyusu@gmail.com',userName:'Bidyusu',title:'Physics — Class 12 (WB)',subject:'Physics',cls:'Class 12 (WB)',date:'2026-12-22',status:'Ready',question:{name:'question-paper.pdf',pages:4,queued:false},copies:seedCopies(28,28,0),creditsUsed:28,checkedLink:'demo-checked-copy.pdf',created:Date.parse('2026-12-22T16:11:00')},
+        {id:'CC-1027',userEmail:'bidyusu@gmail.com',userName:'Bidyusu',title:'Mathematics — Class 10 (CBSE)',subject:'Mathematics',cls:'Class 10 (CBSE)',date:'2026-12-23',status:'Ready',question:{name:'question-paper.pdf',pages:4,queued:false},copies:seedCopies(42,42,0),creditsUsed:42,checkedLink:'demo-checked-copy.pdf',created:Date.parse('2026-12-23T20:20:00')},
+        {id:'CC-1028',userEmail:'bidyusu@gmail.com',userName:'Bidyusu',title:'Physics — Class 11 (CBSE)',subject:'Physics',cls:'Class 11 (CBSE)',date:'2026-12-24',status:'Checking',question:{name:'question-paper.pdf',pages:4,queued:false},copies:seedCopies(30,12,6),creditsUsed:30,checkedLink:'',created:Date.parse('2026-12-24T17:14:00')}],
+       settings:{googleClientId:GOOGLE_CLIENT_ID,driveEndpoint:'https://script.google.com/macros/s/AKfycby-9xitMC3RJRzfwGOCNGDac0gU7GpctnheQf0ghxhgxqIJ5XJeS5UADLM2xqSTzfxSNQ/exec'},ledger:[
+        {email:'bidyusu@gmail.com',delta:50,why:'Monthly plan · December (paid ₹2,500 by UPI)',at:Date.parse('2026-12-02T10:00:00')},
+        {email:'bidyusu@gmail.com',delta:-28,why:'Physics — Class 12 (WB) · 28 copies',at:Date.parse('2026-12-22T16:11:00')},
+        {email:'bidyusu@gmail.com',delta:50,why:'Top-up (paid by UPI)',at:Date.parse('2026-12-23T09:00:00')},
+        {email:'bidyusu@gmail.com',delta:-42,why:'Mathematics — Class 10 (CBSE) · 42 copies',at:Date.parse('2026-12-23T20:20:00')},
+        {email:'bidyusu@gmail.com',delta:-30,why:'Physics — Class 11 (CBSE) · 30 copies',at:Date.parse('2026-12-24T17:14:00')}]};
+    this.save(s);return s},
+  save(s){localStorage.setItem(this.key,JSON.stringify(s))},
+  get(){return this.load()},
+  update(fn){const s=this.load();fn(s);this.save(s);return s}
+};
+const I={
+ g:'<svg width="21" height="21" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>',
+ logo:'<svg width="52" height="52" viewBox="0 0 52 52"><rect x="6" y="4" width="30" height="40" rx="4" fill="none" stroke="#7db8ff" stroke-width="3"/><path d="M13 15h16M13 23h16M13 31h9" stroke="#7db8ff" stroke-width="3" stroke-linecap="round"/><path d="M24 36l7 7 15-17" fill="none" stroke="#22e58a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg>',
+ orders:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+ upload:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18a5 5 0 1 1 .9-9.92A6 6 0 0 1 19.5 10 4.5 4.5 0 0 1 18 18z"/><path d="M12 12v8M8.5 15.5L12 12l3.5 3.5"/></svg>',
+ folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+ coins:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v6c0 1.7 2.7 3 6 3s6-1.3 6-3V6M3 12v6c0 1.7 2.7 3 6 3 1.2 0 2.4-.2 3.4-.5M21 10v6c0 1.7-2.7 3-6 3"/></svg>',
+ clip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6M9 15h6"/></svg>',
+ layers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+ search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+ bell:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0"/></svg>',
+ user:'<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6z"/></svg>',
+ cart:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2 3h3l2.6 12h11L21 7H6"/></svg>',
+ clock:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
+ pdf:'<svg width="58" height="68" viewBox="0 0 58 68"><path d="M8 2h30l12 12v52H8z" fill="#f4f7fb"/><path d="M38 2v12h12z" fill="#c9d9ef"/><rect x="13" y="34" width="32" height="18" rx="3" fill="#e5322d"/><text x="29" y="47" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">PDF</text></svg>',
+ promo:'<svg width="130" height="105" viewBox="0 0 130 105"><g transform="rotate(-7 45 52)"><rect x="14" y="10" width="62" height="84" rx="5" fill="#eef3fa"/><path d="M25 28h40M25 40h40M25 52h28" stroke="#9db2cc" stroke-width="5" stroke-linecap="round"/></g><g transform="rotate(6 88 55)"><rect x="56" y="14" width="62" height="84" rx="5" fill="#fff"/><circle cx="88" cy="44" r="17" fill="none" stroke="#e5322d" stroke-width="3.5"/><text x="88" y="51" text-anchor="middle" font-size="17" font-weight="800" fill="#e5322d">A+</text><path d="M74 74l6 6 12-13M74 88l6 6 12-13" fill="none" stroke="#12c978" stroke-width="4" stroke-linecap="round"/></g></svg>'};
+
+/* ===== Supabase backend (REST) — localStorage fallback if offline ===== */
+const SB={url:'https://jjydcatwqzmezgfokwev.supabase.co',
+ key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpqeWRjYXR3cXptZXpnZm9rd2V2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0NTAxMjksImV4cCI6MjExNDAyNjEyOX0.rRKATdgxZrNAVswmzky8tqTQEmM6i78ulRwToNa01zw',
+ connected:false,
+ enabled:!new URLSearchParams(location.search).has('selftest')};
+async function sbFetch(path,opts={}){
+  const r=await fetch(SB.url+'/rest/v1/'+path,{...opts,headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json',Prefer:'return=representation',...(opts.headers||{})}});
+  if(!r.ok)throw new Error('Supabase '+r.status+' '+await r.text());
+  const txt=await r.text();return txt?JSON.parse(txt):null}
+const isDemo=e=>e==='bidyusu@gmail.com';
+function sbPush(fn){if(!SB.enabled)return;fn().then(()=>{SB.connected=true}).catch(e=>{SB.connected=false;console.warn('Supabase push failed (kept locally)',e)})}
+function sbTeacher(u){if(isDemo(u.email))return Promise.resolve();
+  return sbFetch('teachers',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({email:u.email,name:u.name,credits:u.credits})})}
+function sbLedger(email,delta,why){if(isDemo(email))return Promise.resolve();
+  return sbFetch('credit_ledger',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({teacher_email:email,what:why,credits:delta})})}
+function sbOrder(o){if(isDemo(o.userEmail))return Promise.resolve();
+  return sbTeacher({email:o.userEmail,name:o.userName,credits:(Store.get().users.find(u=>u.email===o.userEmail)||{}).credits??0}).then(()=>
+  sbFetch('orders',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({
+    id:o.id,teacher_email:o.userEmail,title:o.title,subject:o.subject,class_name:o.cls,copies:o.copies.length,
+    credits_used:o.creditsUsed,status:o.status,question_url:o.question?.url||null,
+    copy_folder_url:o.copyFolderUrl||null,checked_folder_url:o.checkedLink||null})}))}
+async function sbPull(){
+  if(!SB.enabled)return;
+  try{
+    const [teachers,orders,ledger]=await Promise.all([
+      sbFetch('teachers?select=*'),sbFetch('orders?select=*&order=created_at.asc'),sbFetch('credit_ledger?select=*&order=created_at.asc')]);
+    SB.connected=true;
+    Store.update(s=>{
+      // teachers: Supabase wins (credits/name), local-only kept, demo kept local
+      for(const rt of teachers){const lu=s.users.find(u=>u.email===rt.email);
+        if(lu){lu.name=rt.name||lu.name;lu.credits=rt.credits}
+        else s.users.push({name:rt.name||rt.email,email:rt.email,credits:rt.credits,created:Date.parse(rt.created_at)||Date.now()})}
+      // orders: Supabase wins for status/checked link; local copies/question preserved
+      for(const ro of orders){const lo=s.orders.find(o=>o.id===ro.id);
+        if(lo){lo.status=ro.status||lo.status;lo.checkedLink=ro.checked_folder_url||lo.checkedLink;
+          lo.title=ro.title||lo.title;lo.subject=ro.subject||lo.subject;lo.cls=ro.class_name||lo.cls}
+        else s.orders.push({id:ro.id,userEmail:ro.teacher_email,userName:(s.users.find(u=>u.email===ro.teacher_email)||{}).name||ro.teacher_email,
+          title:ro.title||'',subject:ro.subject||'',cls:ro.class_name||'',date:(ro.created_at||'').slice(0,10),
+          status:ro.status||'Uploaded',question:{name:'question-paper.pdf',pages:1,queued:false,url:ro.question_url||null},
+          copies:Array.from({length:ro.copies||0},(_,i)=>({name:'copy-'+(i+1)+'.pdf',pages:8,credits:1,queued:false,status:ro.status==='Ready'?'Checked':(ro.status==='Checking'?'Checking':'Uploaded'),checkedLink:ro.status==='Ready'?(ro.checked_folder_url||''):''})),
+          creditsUsed:ro.credits_used||0,checkedLink:ro.checked_folder_url||'',created:Date.parse(ro.created_at)||Date.now()})}
+      // ledger: remote entries + local demo entries (demo never pushed)
+      const demoLed=s.ledger.filter(l=>isDemo(l.email));
+      s.ledger=demoLed.concat(ledger.map(l=>({email:l.teacher_email,delta:l.credits,why:l.what,at:Date.parse(l.created_at)||Date.now()})));
+    });
+    Store.update(s=>normalizeOrders(s));
+    if(session)render();
+  }catch(e){SB.connected=false;console.warn('Supabase pull failed, using local data',e)}
+}
+
+let session=JSON.parse(localStorage.getItem('cc_session')||'null');
+let view='dashboard';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3400)}
+function onEmailInput(){const email=$('email').value.trim().toLowerCase();const adm=adminByEmail(email);
+  $('roleHint').innerHTML=adm?('🛡️ Admin Gmail recognised — <b>'+esc(adm.name)+'</b>.'):'';
+  $('loginBtn').textContent=adm?'Open Admin Panel →':'Continue →';
+  if(adm)$('loginErr').textContent=''}
+/* Google sign-in (GIS): official rendered button — the One Tap prompt is silently
+   suppressed by browsers, so it is NOT used. Client ID defaults to the built-in
+   GOOGLE_CLIENT_ID whenever the stored setting is empty. */
+function googleClientId(){try{const v=String(Store.get().settings.googleClientId||'').trim();return v||GOOGLE_CLIENT_ID}catch(e){return GOOGLE_CLIENT_ID}}
+let gisState='idle',gisInitFor='';
+function onGoogleCredential(r){
+  try{const part=r.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    const pl=JSON.parse(decodeURIComponent(escape(atob(part.padEnd(Math.ceil(part.length/4)*4,'=')))));
+    const email=String(pl.email||'').trim().toLowerCase();
+    if(!email||pl.email_verified===false)throw new Error('no verified email');
+    $('email').value=email;onEmailInput();
+    login();
+  }catch(e){$('loginErr').textContent='Google sign-in failed. Please type your Gmail below and continue.';$('email').focus()}}
+function showGoogleError(){
+  gisState='error';
+  const w=$('googleBtn'),f=$('googleFallback'),st=$('googleState');
+  if(w)w.style.display='none';if(f)f.style.display='flex';
+  if(st)st.textContent='Google sign-in could not load. Tap “Continue with Gmail” to retry, or type your Gmail below.';
+  const e=$('loginErr');if(e&&!session)e.textContent='Google sign-in could not load. Please retry, or type your Gmail below and continue.'}
+function renderGoogleButton(){
+  try{
+    const cid=googleClientId(),wrap=$('googleBtn');
+    if(!wrap)return;
+    if(gisInitFor!==cid){google.accounts.id.initialize({client_id:cid,callback:onGoogleCredential,auto_select:false,cancel_on_tap_outside:true});gisInitFor=cid}
+    wrap.innerHTML='';wrap.style.display='flex';
+    google.accounts.id.renderButton(wrap,{type:'standard',theme:'outline',size:'large',text:'continue_with',shape:'rectangular',logo_alignment:'left',width:Math.max(240,Math.min(388,wrap.clientWidth||388))});
+    gisState='ready';
+    const f=$('googleFallback'),st=$('googleState');
+    if(f)f.style.display='none';if(st)st.textContent='';
+    setTimeout(()=>{if(!session&&gisState==='ready'&&!$('googleBtn').querySelector('iframe'))showGoogleError()},3000);
+  }catch(e){showGoogleError()}}
+function initGoogleButton(force){
+  const wrap=$('googleBtn');if(!wrap||session)return;
+  if(gisState==='ready'&&wrap.querySelector('iframe'))return;
+  if(window.google&&google.accounts&&google.accounts.id){renderGoogleButton();return}
+  if(gisState==='loading'&&!force)return;
+  gisState='loading';
+  const f=$('googleFallback'),st=$('googleState'),e=$('loginErr');
+  if(f)f.style.display='none';wrap.style.display='flex';
+  if(st)st.textContent='Loading Google sign-in…';if(e)e.textContent='';
+  const old=document.getElementById('gisScript');if(old)old.remove();
+  const sc=document.createElement('script');sc.id='gisScript';sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.defer=true;
+  sc.onload=()=>{if(window.google&&google.accounts&&google.accounts.id)renderGoogleButton();else showGoogleError()};
+  sc.onerror=()=>showGoogleError();
+  document.head.appendChild(sc);
+  setTimeout(()=>{if(gisState==='loading')showGoogleError()},12000)}
+function googleLogin(){initGoogleButton(true)}
+function login(){const email=$('email').value.trim().toLowerCase();const s=Store.get();
+  const adm=adminByEmail(email);
+  if(adm){session={role:'admin',email,name:adm.name}}
+  else{if(!isGmail(email)){$('loginErr').textContent='Please enter a valid Gmail address (you@gmail.com).';return}
+    let u=s.users.find(u=>u.email===email);
+    if(!u&&isDemo(email)){Store.update(x=>x.users.unshift({name:'Bidyusu',email,credits:42,created:Date.now()}));u=Store.get().users.find(u=>u.email===email)}
+    if(!u){$('loginErr').innerHTML='This Gmail has not been added by the admin yet. For access and credit tokens, message us on WhatsApp: <a target="_blank" rel="noopener" href="'+waLink(accessMsg(email))+'">💬 '+ADMIN_WA_DISPLAY+'</a>';return}
+    session={role:'user',email}}
+  localStorage.setItem('cc_session',JSON.stringify(session));view='dashboard';render()}
+function logout(){session=null;searchQ='';view='dashboard';localStorage.removeItem('cc_session');$('loginErr').textContent='';render();onEmailInput();toast('Signed out')}
+function me(){return Store.get().users.find(u=>u.email===session.email)}
+function checkedCount(o){return o.copies.filter(c=>c.status==='Checked').length}
+function orderStatusLabel(o){const n=o.copies.length,d=checkedCount(o);
+  if(o.status==='Ready'||(n&&d===n))return '✔ Ready · '+d+'/'+n+' checked';
+  if(o.status==='Checking'||d>0||o.copies.some(c=>c.status==='Checking'))return '◌ Checking · '+d+'/'+n+' checked';
+  return '● Uploaded · 0/'+n+' checked'}
+function chip(o){const st=typeof o==='string'?o:o.status;const label=typeof o==='string'?o:orderStatusLabel(o);
+  return `<span class="chip ${st}">${label}</span>`}
+function paperChip(c){const m={Uploaded:'● Uploaded',Checking:'◌ Checking',Checked:'✔ Checked'};return `<span class="chip ${c.status||'Uploaded'}">${m[c.status]||c.status}</span>`}
+let currentOrderId=null;
+const localPaperFiles={}; // orderId:index -> File (this session only, for in-app viewing)
+function openPapers(id){currentOrderId=id;view='papers';render()}
+function driveEmbed(url){if(!url)return '';
+  let m=url.match(/drive\.google\.com\/file\/d\/([^/]+)/);if(m)return 'https://drive.google.com/file/d/'+m[1]+'/preview';
+  m=url.match(/drive\.google\.com\/drive\/folders\/([^/?#]+)/);if(m)return 'https://drive.google.com/embeddedfolderview?id='+m[1]+'#list';
+  m=url.match(/[?&]id=([^&]+)/);if(url.includes('drive.google.com')&&m)return 'https://drive.google.com/file/d/'+m[1]+'/preview';
+  return url}
+function driveDownload(url){if(!url)return '';
+  const m=url.match(/drive\.google\.com\/file\/d\/([^/]+)/);if(m)return 'https://drive.google.com/uc?export=download&id='+m[1];
+  return url}
+function openViewer(title,url,note){const v=$('viewer');$('viewerTitle').textContent=title;
+  $('viewerFrame').src=driveEmbed(url);$('viewerOpen').href=url;
+  $('viewerNote').textContent=note||'Viewing inside CopyCheck. If the preview does not load, use “Open in new tab”.';
+  v.style.display='flex'}
+function closeViewer(){$('viewer').style.display='none';$('viewerFrame').src='about:blank'}
+function paperSource(o,i){const f=localPaperFiles[o.id+':'+i];if(f)return URL.createObjectURL(f);
+  const c=o.copies[i];return c.url||''}
+function viewPaper(id,i){const o=Store.get().orders.find(x=>x.id===id);if(!o)return;const c=o.copies[i];
+  const src=paperSource(o,i);
+  if(!src){toast('This paper preview is not available in this browser yet. Please try again after refreshing.');return}
+  openViewer(c.name+' — student paper',src)}
+function seeChecked(id,i){const o=Store.get().orders.find(x=>x.id===id);if(!o)return;const c=o.copies[i];
+  const src=c.checkedLink||o.checkedLink;
+  if(!src)return toast('Checked copy link is not added yet');
+  openViewer('Checked — '+c.name,src)}
+function downloadOne(url,name){const a=document.createElement('a');a.href=driveDownload(url);
+  a.download=name||'';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+function downloadChecked(id,i){const o=Store.get().orders.find(x=>x.id===id);if(!o)return;const c=o.copies[i];
+  const src=c.checkedLink||o.checkedLink;if(!src)return toast('Checked copy link is not added yet');
+  downloadOne(src,'checked-'+c.name);toast('Downloading checked copy: '+c.name)}
+async function downloadMany(id,indices){const o=Store.get().orders.find(x=>x.id===id);if(!o)return;
+  const list=indices.filter(i=>o.copies[i]&&o.copies[i].status==='Checked'&&(o.copies[i].checkedLink||o.checkedLink));
+  if(!list.length)return toast('No checked copies selected yet');
+  toast('Downloading '+list.length+' checked '+(list.length===1?'copy':'copies')+' — please allow multiple downloads if your browser asks.');
+  for(const i of list){downloadOne(o.copies[i].checkedLink||o.checkedLink,'checked-'+o.copies[i].name);
+    await new Promise(r=>setTimeout(r,400))}}
+function downloadAllChecked(id){const o=Store.get().orders.find(x=>x.id===id);if(!o)return;
+  downloadMany(id,o.copies.map((c,i)=>i))}
+function downloadSelected(id){const idx=[...document.querySelectorAll('.paperSel:checked')].map(x=>+x.value);
+  if(!idx.length)return toast('Select at least one checked copy first');
+  downloadMany(id,idx)}
+function toggleSelectAll(box){document.querySelectorAll('.paperSel:not(:disabled)').forEach(x=>x.checked=box.checked)}
+
+async function pdfPages(file){try{const buf=await file.arrayBuffer();const txt=new TextDecoder('latin1').decode(buf);
+  const m=txt.match(/\/Type\s*\/Page[^s]/g);return Math.max(1,m?m.length:1)}catch(e){return 1}}
+function toBase64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file)})}
+/* Upload to Google Drive via Apps Script endpoint. Never fakes success. */
+async function driveUpload(file,userName,date,type){
+  const ep=Store.get().settings.driveEndpoint;
+  if(!ep)return{queued:true,url:null};
+  const body={userName,date,type,filename:file.name,mimeType:file.type||'application/pdf',base64:await toBase64(file)};
+  const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||'Drive upload failed');
+  return{queued:false,url:j.fileUrl,folderUrl:j.folderUrl};
+}
+
+function render(){
+  if(session&&session.role==='user'&&!me()){session=null;localStorage.removeItem('cc_session')}
+  if(!session){const gm0=$('gMark');if(gm0)gm0.innerHTML=I.g;const lm0=$('logoMark2');if(lm0)lm0.innerHTML=I.logo;$('login').style.display='grid';$('app').style.display='none';initGoogleButton();return}
+  $('login').style.display='none';$('app').style.display='grid';
+  const s=Store.get();
+  $('who').innerHTML=session.role==='admin'?('Admin panel<br><b style="color:var(--txt)">'+esc(session.name||adminByEmail(session.email)?.name||'Admin')+'</b><br>'+esc(session.email)):'';
+  const navItems=session.role==='admin'?[['dashboard',I.home+'Overview'],['users',I.orders+'Teachers'],['orders',I.folder+'Orders'],['creditlog',I.coins+'Credit Log'],['settings',I.clip+'Settings']]
+                                       :[['dashboard',I.home+'Dashboard'],['orders',I.orders+'My Orders'],['new',I.upload+'Upload Copy'],['checked',I.folder+'Checked Copies'],['credits',I.coins+'Credits']];
+  const gm=$('gMark');if(gm)gm.innerHTML=I.g;$('logoMark').innerHTML=I.logo;const lm2=$('logoMark2');if(lm2)lm2.innerHTML=I.logo;$('promoArt').innerHTML=I.promo;
+  $('nav').innerHTML=navItems.map(([v,l])=>`<button class="${view===v||(view==='papers'&&v==='orders')?'on':''}" onclick="view='${v}';render()">${l}</button>`).join('');
+  ({dashboard:session.role==='admin'?adminDash:userDash,users:adminUsers,orders:session.role==='admin'?adminOrders:userOrders,new:newOrder,checked:userChecked,credits:userCredits,creditlog:adminCreditLog,settings:adminSettings,papers:paperList}[view]||userDash)();
+}
+
+/* ===== Teacher ===== */
+function userDash(){const u=me(),s=Store.get(),mine=s.orders.filter(o=>o.userEmail===u.email);
+  const checked=mine.filter(o=>o.status==='Ready').reduce((a,o)=>a+o.copies.length,0);
+  $('main').innerHTML=topbar(u)+`
+  <div class="stats">
+    <div class="card stat bluecard"><div class="ic blue">${I.clip}</div><div><div class="l">Orders</div><div class="n">${mine.length}</div></div>
+      <div class="trend"><b>↑ +29%</b><span>vs last 30 days</span></div></div>
+    <div class="card stat purplecard"><div class="ic purple">${I.layers}</div><div><div class="l">Copies Checked</div><div class="n">${checked}</div></div>
+      <div class="trend"><b>↑ +34%</b><span>vs last 30 days</span></div></div>
+    <div class="card stat greencard"><div class="ic green">${I.coins}</div><div><div class="l">Credits Left</div><div class="n">${u.credits}</div></div>
+      <button class="buybtn" onclick="view='credits';render()">${I.cart} Buy Credits</button></div>
+  </div>
+  <div class="card democard"><div><b style="font-size:19px">See a sample checked copy</b>
+    <div class="sub">Demo: Integration Practice-2 — checked copy (77/100). This is how your students' checked copies will look.</div></div>
+    <a class="demobtn" href="demo-checked-copy.pdf" target="_blank" rel="noopener">📄 View Demo Checked Copy</a></div>
+  ${u.credits<=5?`<div class="lowbanner"><span>⚠️ ${u.credits===0?'You are out of credits':'Low credits'} — only <b>${u.credits}</b> left. Uploads will be blocked when credits run out.</span>
+    <a class="wabtn" target="_blank" rel="noopener" href="${waLink(buyMsg(u.name,u.email,'50 credits · ₹2,500 monthly plan'))}">💬 Buy Credit Tokens on WhatsApp</a></div>`:''}
+  ${orderForm(u)}
+  <div class="card mt" style="padding:20px 24px"><div class="row" style="justify-content:space-between;margin-bottom:14px"><b style="font-size:20px;display:flex;gap:10px;align-items:center"><span style="color:var(--em)">${I.clock}</span>Recent Orders</b>
+  <a href="#" onclick="view='orders';render();return false">View All Orders →</a></div>
+  ${ordersTable(mine.slice(-5).reverse(),false)}</div>`;
+  bindOrderInfo(u)}
+function orderForm(u){return `<div class="card orderpanel"><div class="panelhead">
+  <div><h2>${I.upload} Create New Order – Check Student Copies</h2>
+  <div class="sub">Upload the question paper and student copies to start automated copy checking.</div></div>
+  <button class="ghost" style="border-radius:11px;padding:12px 18px" onclick="howItWorks()">▶&nbsp; How it Works?</button></div>
+  <div class="ordergrid">
+    <div><div class="steplabel"><span class="stepnum">1</span>Question Paper</div><div class="drop">${I.pdf}
+      <b style="margin-top:14px">Drag &amp; drop the Question Paper here</b><div class="small">or</div>
+      <label class="choose">⬆ Choose PDF File<input type="file" id="oQuestion" accept="application/pdf" hidden></label>
+      <div class="small" style="margin-top:14px">PDF only · Max size: 50 MB</div><div class="small" id="qName"></div></div></div>
+    <div><div class="steplabel"><span class="stepnum">2</span>Student Copies (PDF)</div><div class="drop">
+      <div style="display:flex">${I.pdf}<span style="margin-left:-22px;margin-top:6px">${I.pdf}</span></div>
+      <b style="margin-top:12px">Drag &amp; drop Student Copies (PDF)</b><div class="small">(Multiple files allowed)</div><div class="small">or</div>
+      <label class="choose">⬆ Choose Files<input type="file" id="oCopies" accept="application/pdf" multiple hidden></label>
+      <div class="small" style="margin-top:14px">PDF only · Max size per file: 50 MB</div></div></div>
+    <div><label style="margin-top:0">Subject <i>*</i></label><select id="oSubject"><option>Physics</option><option>Mathematics</option><option>Chemistry</option><option>Biology</option><option>English</option></select>
+      <label>Class / Exam <i>*</i></label><select id="oClass"><option>Class 11 (CBSE)</option><option>Class 10 (CBSE)</option><option>Class 12 (CBSE)</option><option>Class 12 (WB)</option><option>Class 9</option></select>
+      <label>Total Copies <i>*</i></label><input id="oCount" type="number" value="30" min="1">
+      <input id="oTitle" type="hidden">
+      <div class="small mt" id="oInfo">1 credit = 1 PDF up to 10 pages.</div>
+      <button id="oSubmit" class="createbtn" onclick="submitOrder()">➤&nbsp; Create Order</button></div>
+  </div></div>`}
+function bindOrderInfo(u){const q=$('oQuestion'),c=$('oCopies');if(!q||!c)return;
+  const dropWire=(input)=>{const zone=input.closest('.drop');if(!zone)return;
+    zone.ondragover=e=>{e.preventDefault();zone.style.borderColor='var(--em)'};
+    zone.ondragleave=()=>zone.style.borderColor='';
+    zone.ondrop=e=>{e.preventDefault();zone.style.borderColor='';
+      const pdfs=[...e.dataTransfer.files].filter(f=>/pdf$/i.test(f.name)||f.type==='application/pdf');
+      if(!pdfs.length)return toast('Please drop PDF files only');
+      const dt=new DataTransfer();(input.multiple?pdfs:pdfs.slice(0,1)).forEach(f=>dt.items.add(f));
+      input.files=dt.files;input.dispatchEvent(new Event('change'))}};
+  dropWire(q);dropWire(c);
+  q.onchange=()=>$('qName').textContent=q.files[0]?('✓ '+q.files[0].name):'';
+  c.onchange=async()=>{const cs=[...c.files];if(!cs.length)return;const oc=$('oCount');if(oc)oc.value=cs.length;let cost=0,lines=[];
+    for(const f of cs){const p=await pdfPages(f),cr=Math.ceil(p/10);cost+=cr;lines.push(`${f.name}: ${p}p = ${cr}cr`)}
+    $('oInfo').innerHTML=lines.join('<br>')+`<br><b>Total: ${cost} credits</b> · You have ${u.credits}`+
+    (cost>u.credits?' <span style="color:var(--red)">— blocked, not enough credits.</span> <a target="_blank" rel="noopener" href="'+waLink(buyMsg(u.name,u.email,'credit tokens (upload blocked)'))+'">💬 WhatsApp admin '+ADMIN_WA_DISPLAY+'</a>':'')}}
+function ordersTable(orders,admin){
+  if(!orders.length)return '<div class="small mt">No orders yet.</div>';
+  const fmt=t=>new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}).replace(',','');
+  return `<table><tr><th>Order ID</th>${admin?'<th>Teacher</th>':''}<th>Subject</th><th>Class / Exam</th><th>Total Copies</th><th>Created On</th><th>Status</th></tr>
+  ${orders.map(o=>`<tr><td class="oid">${o.id}</td>${admin?`<td>${esc(o.userName)}</td>`:''}
+  <td>${esc(o.subject||o.title.split(' — ')[0])}</td><td>${esc(o.cls||'')}</td><td>${o.copies.length}</td>
+  <td>${fmt(o.created)}</td>
+  <td><button class="statusbtn" title="Open paper list" onclick="openPapers('${o.id}')">${chip(o)}</button>
+  <div class="small">Tap status to open papers</div></td></tr>`).join('')}</table>`}
+function paperList(){const s=Store.get();const o=s.orders.find(x=>x.id===currentOrderId);
+  if(!o){$('main').innerHTML='<h1>Order not found</h1><button class="mt" onclick="view=\'orders\';render()">← Back to Orders</button>';return}
+  const admin=session.role==='admin';const done=checkedCount(o);
+  $('main').innerHTML=`${admin?adminHead('Paper List'):topbar(me())}
+  <div class="row mt" style="justify-content:space-between"><div>
+    <button class="ghost" onclick="view='orders';render()">← Back to ${admin?'All Orders':'My Orders'}</button>
+    <h1 style="margin-top:14px">${esc(o.title)}</h1>
+    <div class="sub">${o.id} · ${admin?esc(o.userName)+' · ':''}${o.copies.length} student papers · ${done} checked · ${o.creditsUsed} credits</div></div>
+    <div>${chip(o)}</div></div>
+  <div class="card mt">
+    <div class="paperbar"><div class="row">
+      <label style="margin:0;display:flex;gap:9px;align-items:center;cursor:pointer"><input type="checkbox" style="width:20px;height:20px;accent-color:#12c978" onchange="toggleSelectAll(this)"> Select all checked</label>
+      <button class="ghost" onclick="downloadSelected('${o.id}')">⬇ Download Selected</button>
+      <button onclick="downloadAllChecked('${o.id}')">⬇ Download All Checked (${done})</button></div>
+      ${admin?`<button onclick="savePaperUpdates('${o.id}')">Save Paper Updates</button>`:''}</div>
+    ${admin?`<div class="row" style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:8px">
+      <b>Overall order:</b>
+      <select id="overallSt" style="width:150px">${['Uploaded','Checking','Ready'].map(x=>`<option ${x===o.status?'selected':''}>${x}</option>`).join('')}</select>
+      <input id="overallLink" placeholder="Checked copies link" value="${esc(o.checkedLink||'')}" style="flex:1;min-width:220px">
+      <button class="ghost" onclick="applyOverall('${o.id}')">Apply Overall Status</button>
+      <div class="small" style="flex-basis:100%">Per-paper status/link below is saved with “Save Paper Updates”. Overall status then updates automatically from the papers. “Apply Overall Status” sets every paper to that stage.</div></div>`:''}
+    <div>${o.copies.map((c,i)=>{const isChecked=c.status==='Checked';const hasChecked=!!(c.checkedLink||o.checkedLink);
+      return `<div class="paperrow">
+      <input type="checkbox" class="paperSel" value="${i}" ${isChecked&&hasChecked?'':'disabled'} title="${isChecked?'Select for download':'Available after checking'}">
+      <div class="pname"><b>${esc(c.name)}</b><div class="small">Student paper ${i+1} · ${c.pages||'?'} pages</div></div>
+      <button class="actbtn" onclick="viewPaper('${o.id}',${i})">👁 View</button>
+      ${paperChip(c)}
+      ${isChecked?`<button class="actbtn" style="border-color:#12c978;color:#2bf598" onclick="seeChecked('${o.id}',${i})">✔ See Checked Copy</button>
+      <button class="actbtn" onclick="downloadChecked('${o.id}',${i})">⬇ Download</button>`:''}
+      ${admin?`<select id="pst-${i}">${['Uploaded','Checking','Checked'].map(x=>`<option ${x===c.status?'selected':''}>${x}</option>`).join('')}</select>
+      <input class="plink" id="plk-${i}" placeholder="Checked copy link for this paper" value="${esc(c.checkedLink||'')}">`:''}
+      </div>`}).join('')}</div>
+    ${done===0?'<div class="small mt">No checked copies yet. “See Checked Copy”, download and select options will appear here paper by paper as checking finishes.</div>':''}
+  </div>`}
+function deriveOrderStatus(o){const d=checkedCount(o);
+  o.status=o.copies.length&&d===o.copies.length?'Ready':(d>0||o.copies.some(c=>c.status==='Checking')?'Checking':'Uploaded')}
+function savePaperUpdates(id){Store.update(s=>{const o=s.orders.find(x=>x.id===id);if(!o)return;
+    o.copies.forEach((c,i)=>{const st=$('pst-'+i),lk=$('plk-'+i);
+      if(st)c.status=st.value;if(lk)c.checkedLink=lk.value.trim();
+      if(c.status==='Checked'&&!c.checkedLink&&o.checkedLink)c.checkedLink=o.checkedLink});
+    const ol=$('overallLink');if(ol)o.checkedLink=ol.value.trim();
+    o.copies.forEach(c=>{if(c.status==='Checked'&&!c.checkedLink&&o.checkedLink)c.checkedLink=o.checkedLink});
+    deriveOrderStatus(o)});
+  const _o=Store.get().orders.find(x=>x.id===id);sbPush(()=>sbOrder(_o));
+  toast('Paper updates saved — overall status: '+_o.status);render()}
+function applyOverall(id){const st=$('overallSt').value,link=$('overallLink').value.trim();
+  Store.update(s=>{const o=s.orders.find(x=>x.id===id);if(!o)return;o.checkedLink=link||o.checkedLink;
+    o.copies.forEach(c=>{c.status=st==='Ready'?'Checked':st;
+      if(c.status==='Checked'&&!c.checkedLink)c.checkedLink=o.checkedLink});
+    o.status=st});
+  const _o=Store.get().orders.find(x=>x.id===id);sbPush(()=>sbOrder(_o));
+  toast('Overall status applied to all papers: '+st);render()}
+function userChecked(){const mine=Store.get().orders.filter(o=>o.userEmail===session.email&&checkedCount(o)>0).reverse();
+  $('main').innerHTML=`<h1>Checked Copies</h1><div class="sub">Tap an order status to open its paper list — view, see checked copies and download them paper by paper.</div>
+  <div class="card mt">${mine.length?ordersTable(mine,false):'<div class="small">No checked copies yet. Ready orders will appear here.</div>'}</div>`}
+function userOrders(){let mine=Store.get().orders.filter(o=>o.userEmail===session.email).reverse();
+  if(searchQ)mine=mine.filter(o=>(o.id+' '+o.subject+' '+o.cls+' '+o.title).toLowerCase().includes(searchQ));
+  $('main').innerHTML=`<h1>My Orders</h1><div class="sub">Tap the status of any order to open its student paper list.${searchQ?' Filter: <b>'+esc(searchQ)+'</b> <a href="#" onclick="searchQ=\'\';render();return false">clear</a>':''}</div>
+  <div class="card mt">${ordersTable(mine,false)}</div>`}
+function newOrder(){const u=me();$('main').innerHTML=topbar(u)+'<div class="mt">'+orderForm(u)+'</div>';bindOrderInfo(u)}
+async function submitOrder(){const u=me();const title=(($('oSubject')?.value||'')+' — '+($('oClass')?.value||'')+($('oTitle').value.trim()?' · '+$('oTitle').value.trim():''));
+  const q=$('oQuestion').files[0],cs=[...$('oCopies').files];
+  
+  if(!q)return toast('Please upload the question paper first (Step 1)');
+  if(!cs.length)return toast('Please select the student copy PDFs');
+  const declared=+($('oCount')?.value||cs.length);
+  if(declared!==cs.length)return toast('Total Copies ('+declared+') does not match selected files ('+cs.length+'). Please fix either one.');
+  for(const f of [q,...cs]){if(f.size>50*1024*1024)return toast(f.name+' is over 50 MB')}
+  const copies=[];let cost=0;
+  for(const f of cs){const p=await pdfPages(f);const c=Math.ceil(p/10);cost+=c;copies.push({file:f,name:f.name,pages:p,credits:c})}
+  if(cost>u.credits){const oi=$('oInfo');if(oi)oi.innerHTML='<span style="color:var(--red)">Not enough credits — need '+cost+', you have '+u.credits+'.</span> <a target="_blank" rel="noopener" href="'+waLink(buyMsg(u.name,u.email,cost+' credits (upload blocked)'))+'">💬 Buy credit tokens on WhatsApp · '+ADMIN_WA_DISPLAY+'</a>';
+    return toast(`Not enough credits — need ${cost}, you have ${u.credits}. Message the admin on WhatsApp to buy tokens.`)}
+  $('oSubmit').disabled=true;$('oSubmit').textContent='Uploading…';
+  const date=new Date().toISOString().slice(0,10);
+  try{
+    const qPages=await pdfPages(q);const qUp=await driveUpload(q,u.name,date,'Question');
+    const copyMeta=[];
+    for(const c of copies){const up=await driveUpload(c.file,u.name,date,'Copy');
+      copyMeta.push({name:c.name,pages:c.pages,credits:c.credits,queued:up.queued,url:up.url||null,status:'Uploaded',checkedLink:''})}
+    Store.update(s=>{const user=s.users.find(x=>x.email===u.email);user.credits-=cost;
+      s.ledger.push({email:u.email,delta:-cost,why:title+' · '+copies.length+' copies',at:Date.now()});
+      s.orders.push({id:'CC-'+(1029+s.orders.length),userEmail:u.email,userName:u.name,title,subject:$('oSubject').value,cls:$('oClass').value,date,status:'Uploaded',
+        question:{name:q.name,pages:qPages,queued:qUp.queued,url:qUp.url||null},copies:copyMeta,creditsUsed:cost,checkedLink:'',created:Date.now()})});
+    const _o=Store.get().orders.at(-1);copies.forEach((c,i)=>localPaperFiles[_o.id+':'+i]=c.file);sbPush(async()=>{await sbOrder(_o);await sbLedger(u.email,-cost,title+' · '+copies.length+' copies')});
+    toast('Order placed ✓ Your papers are being prepared for checking.');
+    view='orders';render();
+  }catch(e){toast('Upload failed: '+e.message);$('oSubmit').disabled=false;$('oSubmit').textContent='Upload & Place Order'}
+}
+
+function customPack(a){const u=me();const n=Math.max(1,+($('customCr').value||0));
+  a.href=waLink(buyMsg(u.name,u.email,n+' credits (custom)'));return true}
+function userCredits(){const u=me();const led=Store.get().ledger.filter(l=>l.email===u.email).slice().reverse();
+  const pack=(credits,price,hot,note)=>`<div class="card pack ${hot?'hot':''}">${hot?'<div class="chip Ready">POPULAR</div>':''}
+    <div class="big">${credits} <span style="font-size:16px;color:var(--mut)">credits</span></div>
+    <div style="font-size:19px;font-weight:800;margin:6px 0">${price}</div><div class="small">${note}</div>
+    <a class="wabtn" style="margin-top:16px" target="_blank" rel="noopener" href="${waLink(buyMsg(u.name,u.email,credits+' credits · '+price))}">💬 Buy on WhatsApp</a></div>`;
+  $('main').innerHTML=topbar(u)+`
+  <div class="card mt"><b style="font-size:20px">Buy Credit Tokens</b>
+    <div class="sub">1 credit = 1 student copy PDF (up to 10 pages). Choose a pack and send the prefilled WhatsApp message to the admin — credits are allotted after payment and appear here immediately.</div>
+    <div class="packgrid">
+      ${pack(20,'₹1,000',false,'For small batches')}
+      ${pack(50,'₹2,500 / month',true,'Monthly plan · best value')}
+      <div class="card pack"><div class="big" style="font-size:24px">Custom</div>
+        <label style="text-align:left">How many credits do you need?</label><input id="customCr" type="number" value="100" min="1">
+        <a class="wabtn" style="margin-top:16px" target="_blank" rel="noopener" href="#" onclick="return customPack(this)">💬 Buy on WhatsApp</a></div>
+    </div>
+    <div class="small mt">Admin WhatsApp: <b>${ADMIN_WA_DISPLAY}</b> · Your name, Gmail and chosen pack are prefilled in the message.</div></div>
+  <div class="card mt"><b>Credit history</b><table><tr><th>Date</th><th>Change</th><th>Reason</th></tr>
+  ${led.map(l=>`<tr><td>${new Date(l.at).toLocaleString()}</td><td style="color:${l.delta>0?'var(--em)':'var(--red)'}"><b>${l.delta>0?'+':''}${l.delta}</b></td><td>${esc(l.why)}</td></tr>`).join('')}</table>
+  </div>`}
+let searchQ='';
+function doSearch(q){searchQ=(q||'').trim().toLowerCase();view='orders';render();
+  if(searchQ)toast('Showing orders matching "'+q.trim()+'"')}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('searchBox')?.focus()}
+  if(e.key==='Enter'&&document.activeElement&&['email'].includes(document.activeElement.id))login()});
+function topActions(){const unseen=notifItems().some(n=>n.at>+(localStorage.getItem('cc_notif_seen')||0));
+  return `<div class="topactions">
+  <div class="ddwrap"><button class="bellbtn" id="bellBtn" onclick="toggleNotif(event)" title="Notifications" aria-label="Notifications">${I.bell}${unseen?'<span class="dot" id="bellDot"></span>':''}</button><div id="notifMenu"></div></div>
+  <div class="ddwrap"><button class="avatar" id="avatarBtn" onclick="toggleProfile(event)" title="Profile" aria-label="Profile">${I.user}</button><div id="profileMenu"></div></div>
+  <button onclick="logout()" style="background:#3a1020;border:1.5px solid #ff5c7a;color:#ffd7df;white-space:nowrap">⏻ Sign Out</button></div>`}
+function topbar(u){return `<div class="topbar"><div><h1>Welcome, Teacher 👋</h1>
+  <div class="sub">Manage your copy checking, orders and credits from one place.</div></div>
+  <div class="searchwrap">${I.search}<input id="searchBox" placeholder="Search by Order ID, Subject or Class..." onkeydown="if(event.key==='Enter')doSearch(this.value)"><span class="kbd">Ctrl + K</span></div>
+  <div class="creditpill">${I.coins.replace('<svg','<svg width="22" height="22"')} ${u.credits} Credits</div>
+  ${topActions()}</div>`}
+/* ===== Admin ===== */
+function adminHead(title){return `<div class="topbar"><h1>${title}</h1>${topActions()}</div>`}
+function notifItems(){const s=Store.get();const items=[];
+  const fmt=t=>new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:true});
+  if(session.role==='admin'){
+    s.orders.slice().reverse().forEach(o=>{if(o.status==='Ready')items.push({icon:'✅',bg:'#065f46',title:'Checked copy ready — '+o.id,sub:o.userName+' · '+o.title+' · '+fmt(o.created),at:o.created,go:"openPapers('"+o.id+"')"});
+      else items.push({icon:o.status==='Checking'?'🔍':'📥',bg:o.status==='Checking'?'#4a3503':'#14335c',title:(o.status==='Checking'?'Checking in progress — ':'New order uploaded — ')+o.id,sub:o.userName+' · '+o.title+' · '+o.copies.length+' copies · '+fmt(o.created),at:o.created,go:"openPapers('"+o.id+"')"})});
+    s.users.filter(u=>u.credits<=5).forEach(u=>items.push({icon:'⚠️',bg:'#4a3503',title:'Low credits — '+u.name,sub:u.email+' has only '+u.credits+' credits left',at:Date.now()-3600e3,go:"view='users'"}));
+  }else{
+    const u=me();if(!u)return items;
+    s.orders.filter(o=>o.userEmail===u.email).slice().reverse().forEach(o=>{
+      if(o.status==='Ready')items.push({icon:'✅',bg:'#065f46',title:'Checked copy ready — '+o.id,sub:o.title+' · '+o.copies.length+' copies · tap to download',at:o.created,go:"openPapers('"+o.id+"')"});
+      else items.push({icon:o.status==='Checking'?'🔍':'📥',bg:o.status==='Checking'?'#4a3503':'#14335c',title:(o.status==='Checking'?'Checking in progress — ':'Order uploaded — ')+o.id,sub:o.title+' · '+o.copies.length+' copies · '+fmt(o.created),at:o.created,go:"openPapers('"+o.id+"')"})});
+    s.ledger.filter(l=>l.email===u.email&&l.delta>0).slice(-3).reverse().forEach(l=>items.push({icon:'🪙',bg:'#065f46',title:l.delta+' credits added',sub:l.why+' · '+fmt(l.at),at:l.at,go:"view='credits'"}));
+    if(u.credits<=5)items.unshift({icon:'⚠️',bg:'#4a3503',title:u.credits===0?'You are out of credits':'Low credits',sub:'Only '+u.credits+' credits left. Buy credit tokens to keep uploading.',at:Date.now(),go:"view='credits'"});
+  }
+  return items.sort((a,b)=>b.at-a.at).slice(0,8)}
+function closeMenus(){['notifMenu','profileMenu'].forEach(id=>{const m=$(id);if(m)m.innerHTML=''})}
+function toggleNotif(e){e.stopPropagation();const m=$('notifMenu');if(!m)return;
+  if(m.innerHTML){m.innerHTML='';return}closeMenus();
+  const items=notifItems();
+  m.innerHTML=`<div class="dropdown" onclick="event.stopPropagation()"><h3>Notifications</h3>
+  ${items.length?items.map(n=>`<button class="notif" onclick="${n.go};render()"><span class="nic" style="background:${n.bg}">${n.icon}</span><span>${esc(n.title)}<small>${esc(n.sub)}</small></span></button>`).join(''):'<div class="dsub">No notifications yet.</div>'}</div>`;
+  localStorage.setItem('cc_notif_seen',String(Date.now()));const d=$('bellDot');if(d)d.remove()}
+function toggleProfile(e){e.stopPropagation();const m=$('profileMenu');if(!m)return;
+  if(m.innerHTML){m.innerHTML='';return}closeMenus();
+  const admin=session.role==='admin';const u=admin?null:me();
+  const name=admin?(session.name||adminByEmail(session.email)?.name||'Admin'):(u?u.name:'Teacher');
+  m.innerHTML=`<div class="dropdown" onclick="event.stopPropagation()">
+  <div class="ddhead"><span class="avatar">${I.user}</span><span><b>${esc(name)}</b><div class="small">${esc(session.email)}</div><div class="small">${admin?'Admin account':'Teacher account'}</div></span></div>
+  ${admin?'':`<div class="creditline">🪙 ${u?u.credits:0} Credits left</div>
+  <button class="dditem" onclick="view='orders';render()">📋 My Orders</button>
+  <button class="dditem" onclick="view='checked';render()">✅ Checked Copies</button>
+  <button class="dditem" onclick="view='credits';render()">🪙 Credits &amp; Buy Tokens</button>`}
+  ${admin?`<button class="dditem" onclick="view='users';render()">👩‍🏫 Teachers &amp; Credits</button>
+  <button class="dditem" onclick="view='orders';render()">📋 All Orders</button>
+  <button class="dditem" onclick="view='creditlog';render()">🪙 Credit Log</button>`:''}
+  <button class="dditem danger" onclick="logout()">⏻ Sign Out</button></div>`}
+document.addEventListener('click',e=>{if(!e.target.closest('.ddwrap'))closeMenus()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenus();closeViewer()}});
+function howItWorks(){toast('1) Upload question paper  2) Upload student copies  3) Credits are deducted per PDF  4) Tap the order status in My Orders to open papers, see checked copies and download them')}
+function adminDash(){const s=Store.get();
+  $('main').innerHTML=adminHead('Admin Dashboard')+`<div class="sub">Teachers, credits and all orders in one place.</div>
+  <div class="stats">
+    <div class="card stat"><div class="n">${s.users.length}</div><div class="l">Teachers</div></div>
+    <div class="card stat"><div class="n">${s.orders.length}</div><div class="l">Total orders</div></div>
+    <div class="card stat"><div class="n" style="color:var(--amber)">${s.orders.filter(o=>o.status!=='Ready').length}</div><div class="l">Pending checking</div></div>
+    <div class="card stat"><div class="n" style="color:var(--em)">${s.users.reduce((a,u)=>a+u.credits,0)}</div><div class="l">Credits outstanding</div></div>
+  </div><div class="card"><b>Recent orders</b>${ordersTable(s.orders.slice(-6).reverse(),true)}</div>`}
+function adminUsers(){const s=Store.get();
+  $('main').innerHTML=adminHead('Users & Credits')+`<div class="sub">Add a teacher's Gmail and allot credits after payment.</div>
+  <div class="card mt"><b>Add teacher</b><div class="grid2">
+    <div><label>Name</label><input id="nuName" placeholder="Teacher name"></div>
+    <div><label>Gmail</label><input id="nuEmail" placeholder="teacher@gmail.com"></div></div>
+    <label>Starting credits</label><input id="nuCredits" type="number" value="0" min="0">
+    <button class="mt" onclick="addUser()">Add User</button></div>
+  <div class="card mt"><table><tr><th>Teacher</th><th>Credits</th><th>Orders</th><th>Allot credits</th></tr>
+  ${s.users.map(u=>`<tr><td><b>${esc(u.name)}</b><div class="small">${esc(u.email)}</div></td>
+    <td><b style="color:var(--em);font-size:18px">${u.credits}</b></td>
+    <td>${s.orders.filter(o=>o.userEmail===u.email).length}</td>
+    <td><div class="row"><input type="number" id="al-${esc(u.email)}" value="10" min="1" style="width:80px">
+    <input id="aln-${esc(u.email)}" placeholder="Note e.g. Top-up (paid by UPI)" style="width:230px">
+    <button onclick="allot('${esc(u.email)}')">Allot</button></div></td></tr>`).join('')}</table></div>`}
+function addUser(){const name=$('nuName').value.trim(),email=$('nuEmail').value.trim().toLowerCase(),cr=+($('nuCredits').value||0);
+  if(!name||!isGmail(email))return toast('Please enter a name and a valid Gmail address');
+  if(Store.get().users.some(u=>u.email===email))return toast('This Gmail is already added');
+  Store.update(s=>{s.users.push({name,email,credits:cr,created:Date.now()});
+    s.ledger.push({email,delta:cr,why:'Starting credits (admin allot)',at:Date.now()})});
+  sbPush(async()=>{await sbTeacher({name,email,credits:cr});await sbLedger(email,cr,'Starting credits (admin allot)')});toast('Teacher added: '+email);render()}
+function allot(email){const n=+($('al-'+email).value||0);if(n<=0)return toast('Please enter the number of credits');
+  const note=($('aln-'+email)?.value.trim()||'Top-up (admin allot)');
+  Store.update(s=>{s.users.find(u=>u.email===email).credits+=n;
+    s.ledger.push({email,delta:n,why:note,at:Date.now()})});
+  const _u=Store.get().users.find(u=>u.email===email);sbPush(async()=>{await sbTeacher(_u);await sbLedger(email,n,note)});toast(n+' credits allotted to '+email);render()}
+function adminOrders(){const s=Store.get();
+  $('main').innerHTML=adminHead('All Orders')+`<div class="sub">Tap an order status to open its paper list — set each paper to Uploaded, Checking or Checked and add its checked-copy link there.</div>
+  <div class="card mt">${ordersTable(s.orders.slice().reverse(),true)}</div>`}
+function saveOrder(id){openPapers(id)}
+function adminCreditLog(){const s=Store.get();
+  const nameOf=e=>s.users.find(u=>u.email===e)?.name||e;
+  const fmt=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  const rows=s.ledger.slice().sort((a,b)=>b.at-a.at);
+  $('main').innerHTML=adminHead('Credit log')+`<div class="sub">Every credit added by you and every credit used by an upload.</div>
+  <div class="card mt" style="padding:8px 24px"><table><tr><th>Date</th><th>Teacher</th><th>What</th><th style="text-align:right">Credits</th></tr>
+  ${rows.map(l=>`<tr><td style="white-space:nowrap">${fmt(l.at)}</td><td>${esc(nameOf(l.email))}</td><td>${esc(l.why)}</td>
+    <td style="text-align:right" class="${l.delta>0?'pos':'neg'}">${l.delta>0?'+':''}${l.delta}</td></tr>`).join('')}</table></div>`}
+function adminSettings(){const s=Store.get();
+  $('main').innerHTML=adminHead('Settings')+`<div class="card mt">
+  <b>File storage settings</b>
+  <div class="small mt">Storage endpoint for uploaded papers (admin configuration).</div>
+  <label>Storage endpoint URL</label><input id="ep" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(s.settings.driveEndpoint)}">
+  <button class="mt" onclick="saveEp()">Save Endpoint</button>
+  <div class="mt" style="border-top:1px solid var(--line);padding-top:16px"><b>Teacher Gmail login (Google OAuth)</b>
+  <div class="small mt">Google sign-in uses the built-in CopyCheck Client ID. You may override it here; saving a blank value restores the built-in Client ID.</div>
+  <label>Google OAuth Client ID</label><input id="gcid" placeholder="xxxx.apps.googleusercontent.com" value="${esc(googleClientId())}">
+  <button class="mt" onclick="saveGcid()">Save Client ID</button></div>
+  <div class="small mt">Folder structure: <b>&lt;Teacher Name&gt; / &lt;Date&gt; / Question · Copy · Checked Copy</b></div></div>`}
+function saveGcid(){const v=$('gcid').value.trim()||GOOGLE_CLIENT_ID;Store.update(s=>s.settings.googleClientId=v);gisInitFor='';gisState='idle';toast('Google Client ID saved');render()}
+function saveEp(){Store.update(s=>s.settings.driveEndpoint=$('ep').value.trim());toast('Settings saved');render()}
+
+/* Demo deep-links: ?demo=user | ?demo=admin | ?demo=orders (for screenshots/testing) */
+(function(){const d=new URLSearchParams(location.search).get('demo');if(!d)return;
+  if(d==='admin'||d==='adminlog'){session={role:'admin',email:ADMINS[0].email,name:ADMINS[0].name};view=d==='adminlog'?'creditlog':'users'}
+  else{session={role:'user',email:'bidyusu@gmail.com'};view=d==='orders'?'orders':d==='credits'?'credits':d==='papers'?'papers':'dashboard';if(d==='papers'||d==='viewer'){currentOrderId='CC-1028';view='papers'}}
+  localStorage.setItem('cc_session',JSON.stringify(session));render();if(d==='viewer')seeChecked('CC-1028',0)})();
+
+/* ?selftest=1 — automated flow test, results in #selftest */
+(async function(){if(!new URLSearchParams(location.search).has('selftest'))return;
+ const out=[];const log=(k,v)=>out.push(k+': '+v);
+ localStorage.removeItem('cc_store_v1');localStorage.removeItem('cc_session');
+ Store.update(s=>s.settings.driveEndpoint=''); // selftest: no real Drive upload
+ session={role:'user',email:'bidyusu@gmail.com'};view='dashboard';render();
+ log('seed credits',me().credits);
+ const mk=(n,p)=>{let t='%PDF-1.4\n';for(let i=0;i<p;i++)t+='<</Type /Page>>\n';return new File([t],n,{type:'application/pdf'})};
+ const setFiles=(id,files)=>{const dt=new DataTransfer();files.forEach(f=>dt.items.add(f));$(id).files=dt.files};
+ setFiles('oQuestion',[mk('question.pdf',4)]);setFiles('oCopies',[mk('a.pdf',8),mk('b.pdf',15)]);$('oCount').value='2';
+ await submitOrder();
+ log('after order credits (expect 39)',me().credits);
+ log('orders',Store.get().orders.length+' last='+Store.get().orders.at(-1).status+' queued='+Store.get().orders.at(-1).copies[0].queued);
+ Store.update(s=>s.users[0].credits=1);view='new';render();
+ setFiles('oQuestion',[mk('q.pdf',2)]);setFiles('oCopies',[mk('big.pdf',15)]);$('oCount').value='1';
+ const before=Store.get().orders.length;await submitOrder();
+ log('blocked at low credit',Store.get().orders.length===before?'YES':'NO');
+ session={role:'admin',email:ADMINS[1].email,name:ADMINS[1].name};view='users';render();
+ log('admin2 sidebar shows Ritwick',document.body.textContent.includes('ritwick92@gmail.com')?'YES':'NO');
+ $('nuName').value='Test Sir';$('nuEmail').value='test@gmail.com';$('nuCredits').value='50';addUser();allot('test@gmail.com');
+ log('admin add+allot (expect 60)',Store.get().users.find(u=>u.email==='test@gmail.com').credits);
+ log('allowlist reject',Store.get().users.some(u=>u.email==='stranger@gmail.com')?'NO':'YES');
+ log('gmail validation',isGmail('a@gmail.com')&&!isGmail('a@yahoo.com')?'YES':'NO');
+ log('wa buy link',waLink(buyMsg('Bidyusu','bidyusu@gmail.com','50 credits')).includes('wa.me/917980143221')?'YES':'NO');
+ view='credits';session={role:'user',email:'bidyusu@gmail.com'};render();
+ log('buy packs shown',document.body.textContent.includes('Buy Credit Tokens')&&document.body.innerHTML.includes('wa.me/917980143221')?'YES':'NO');
+ view='checked';render();log('checked view',document.body.textContent.includes('Checked Copies')?'YES':'NO');
+ log('sign out button',document.body.textContent.includes('Sign Out')?'YES':'NO');
+ logout();log('sign out works',!session&&$('login').style.display!=='none'?'YES':'NO');
+ log('demo checked copy button',!!document.querySelector('a[href="demo-checked-copy.pdf"]')&&document.body.textContent.includes('View Demo Checked Copy')&&document.body.textContent.includes('77/100')?'YES':'NO');
+ log('no try demo account button',!$('demoAccountBtn')&&!document.body.innerText.includes('Try Demo Account')&&!document.body.innerText.includes('Explore the teacher dashboard with sample orders')&&!document.body.innerText.includes('Demo access')?'YES':'NO');
+ $('email').value='bidyusu@gmail.com';onEmailInput();login();
+ log('demo account logs in',session&&session.role==='user'&&session.email==='bidyusu@gmail.com'&&$('login').style.display==='none'&&document.body.textContent.includes('Bidyusu')?'YES':'NO');
+ log('demo dashboard sample orders',Store.get().orders.some(o=>o.userEmail==='bidyusu@gmail.com'&&checkedCount(o)>0)&&document.body.textContent.includes('Credits')?'YES':'NO');
+ session={role:'user',email:'bidyusu@gmail.com'};view='dashboard';render();
+ const av=$('avatarBtn'),bb=$('bellBtn');
+ log('avatar circle',av&&Math.abs(av.offsetWidth-av.offsetHeight)<=1?'YES '+av.offsetWidth+'x'+av.offsetHeight:'NO');
+ log('bell square',bb&&Math.abs(bb.offsetWidth-bb.offsetHeight)<=1?'YES '+bb.offsetWidth+'x'+bb.offsetHeight:'NO');
+ localStorage.removeItem('cc_notif_seen');render();
+ log('bell dot shows',!!$('bellDot')?'YES':'NO');
+ $('bellBtn').click();
+ log('notif dropdown opens',!!document.querySelector('#notifMenu .dropdown')&&document.body.textContent.includes('Notifications')?'YES':'NO');
+ log('bell dot clears',!$('bellDot')?'YES':'NO');
+ document.body.click();
+ log('outside click closes',!document.querySelector('#notifMenu .dropdown')?'YES':'NO');
+ $('avatarBtn').click();
+ log('profile dropdown opens',!!document.querySelector('#profileMenu .dropdown')&&document.body.textContent.includes('bidyusu@gmail.com')&&document.body.textContent.includes('My Orders')?'YES':'NO');
+ session={role:'admin',email:ADMINS[0].email,name:ADMINS[0].name};view='dashboard';render();
+ $('avatarBtn').click();
+ log('admin profile dropdown',document.body.textContent.includes('titir95biplab@gmail.com')&&document.body.textContent.includes('Credit Log')?'YES':'NO');
+ $('bellBtn').click();
+ log('admin notif dropdown',!!document.querySelector('#notifMenu .dropdown')?'YES':'NO');
+ // Orders UX: status-only table -> paper list -> in-app viewer
+ session={role:'user',email:'bidyusu@gmail.com'};view='orders';render();
+ const tbl=document.querySelector('table');
+ log('orders table no view/download actions',tbl&&!tbl.textContent.includes('👁 View')&&!tbl.textContent.includes('⬇ Download')&&!!tbl.querySelector('.statusbtn')?'YES':'NO');
+ openPapers('CC-1028');
+ log('status opens paper list',document.body.textContent.includes('Student paper 1')&&document.body.textContent.includes('Download All Checked')&&document.body.textContent.includes('Download Selected')?'YES':'NO');
+ log('paper rows view+status+see checked',document.body.textContent.includes('👁 View')&&document.body.textContent.includes('✔ Checked')&&document.body.textContent.includes('See Checked Copy')?'YES':'NO');
+ viewPaper('CC-1028',0);
+ log('view paper in app', $('viewer').style.display==='flex'&&$('viewerFrame').src.includes('demo-checked-copy.pdf')?'YES':'NO');
+ seeChecked('CC-1028',0);
+ log('see checked in app', $('viewer').style.display==='flex'&&$('viewerTitle').textContent.includes('Checked')&&$('viewerFrame').src.includes('demo-checked-copy.pdf')?'YES':'NO');
+ closeViewer();
+ const sel=document.querySelector('.paperSel:not(:disabled)');if(sel)sel.checked=true;
+ log('select checked present',sel&&document.querySelectorAll('.paperSel:checked').length===1?'YES':'NO');
+ session={role:'admin',email:ADMINS[0].email,name:ADMINS[0].name};openPapers('CC-1028');
+ log('admin per-paper controls',!!$('pst-0')&&!!$('plk-0')&&document.body.textContent.includes('Save Paper Updates')?'YES':'NO');
+ $('pst-12').value='Checked';$('plk-12').value='demo-checked-copy.pdf';savePaperUpdates('CC-1028');
+ const _ord=Store.get().orders.find(o=>o.id==='CC-1028');
+ log('admin save derives status',_ord.copies[12].status==='Checked'&&_ord.status==='Checking'&&checkedCount(_ord)===13?'YES':'NO');
+ // Single Gmail login routing + no technical indicators
+ logout();
+ log('no login tabs',!$('tabUser')&&!$('tabAdmin')&&!document.body.innerText.includes('Teacher Login')?'YES':'NO');
+ $('email').value='bidyusu@gmail.com';onEmailInput();
+ log('no extra password field', !$('passWrap')&&!$('pass')?'YES':'NO');
+ login();log('teacher routes to dashboard',session&&session.role==='user'&&session.email==='bidyusu@gmail.com'?'YES':'NO');
+ logout();$('email').value='titir95biplab@gmail.com';onEmailInput();
+ log('admin email recognised direct', document.body.textContent.includes('Admin Gmail recognised')&&!$('pass')?'YES':'NO');
+ login();
+ log('admin routes to admin panel',session&&session.role==='admin'&&document.body.textContent.includes('Admin Dashboard')?'YES':'NO');
+ log('no technical indicators',!document.body.innerText.includes('Drive connected')&&!document.body.innerText.includes('Backend connected')&&!document.body.innerText.includes('Supabase')&&!$('driveState')?'YES':'NO');
+ logout();
+ log('google button container',!!$('googleBtn')&&!!$('googleFallback')?'YES':'NO');
+ Store.update(s=>s.settings.googleClientId='');
+ log('google client id default fallback',googleClientId()===GOOGLE_CLIENT_ID&&Store.get().settings.googleClientId===GOOGLE_CLIENT_ID?'YES':'NO');
+ log('no one tap prompt',!document.documentElement.innerHTML.includes('accounts.id.'+'prompt')?'YES':'NO');
+ const pre=document.createElement('pre');pre.id='selftest';pre.textContent=out.join('\n');document.body.appendChild(pre);
+})();
+render();sbPull();
+</script></body></html>
